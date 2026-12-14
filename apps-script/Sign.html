@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('Styles'); ?>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<script>const BOOT = <?!= boot ?>;</script>
+<div id="hdr"></div>
+<div class="sru-tech-bg hero">
+  <div><div class="t1">توقيع إخلاء الطرف <span class="badge en" id="verBadge"></span></div>
+  <div class="t2">منصة إخلاء الطرف — رابط توقيع آمن مرتبط بحسابك الجامعي</div></div>
+  <div class="row"><a class="userchip" id="appLink" style="color:#fff;text-decoration:none" target="_top">🏠 المنصة</a><a class="userchip" id="mySigLink" style="color:#fff;text-decoration:none" target="_top">✍️ توقيعي</a><div class="userchip" id="userChip"></div></div>
+</div>
+<main id="main"><div class="card"><div class="empty">جارٍ التحقق من رابط التوقيع…</div></div></main>
+<div id="ftr"></div>
+<?!= include('Common'); ?>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  $('#hdr').innerHTML = brandHeader(BOOT.config);
+  $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
+  $('#verBadge').textContent = 'v' + BOOT.version;
+  $('#userChip').textContent = BOOT.email;
+  google.script.run.withSuccessHandler(u => { $('#mySigLink').href = u + '?page=mysig'; $('#appLink').href = u; }).getAppUrl();
+  const M = $('#main');
+  try {
+    const r = await api('getSignRequest', BOOT.token);
+    if (r.state === 'invalid') return M.innerHTML = msg('رابط غير صالح', 'رابط التوقيع غير صالح أو استُبدل برابط أحدث، أو أُلغي الطلب. تواصل مع إدارة رأس المال البشري.');
+    if (r.state === 'done') return M.innerHTML = msg('تم التوقيع مسبقاً', 'تم استخدام هذا الرابط وتوثيق التوقيع. شكراً لك.', true);
+    if (r.state === 'mismatch') return M.innerHTML = msg('حساب غير مطابق', 'هذا الرابط مخصص للحساب ' + esc(r.expected) + '. يرجى تسجيل الخروج والدخول بالحساب الصحيح.');
+    const s = r.step, q = r.req;
+    M.innerHTML = renderPipeline(r.pipeline) +
+      '<div class="card"><h3><i data-lucide="user-round"></i>طلب إخلاء طرف <span class="en">' + esc(q.ReqID) + '</span></h3><div class="grid">' +
+      [['الموظف', q.EmpName], ['الرقم الوظيفي', q.EmpNo], ['الإدارة', q.Dept], ['الوظيفة', q.JobTitle], ['آخر يوم عمل', d10(q.LastWorkDay)], ['سبب ترك العمل', q.Reason], ['القائم بالأعمال', q.ActingEmployee || '—'], ['جهتك', s.LabelAr]]
+        .map(x => '<div><div class="hint">' + x[0] + '</div><b>' + esc(x[1]) + '</b></div>').join('') + '</div></div>' +
+      '<div id="sp"></div>' +
+      '<div class="card"><h3><i data-lucide="file-text"></i>نموذج إخلاء طرف — HR03P</h3><iframe class="docframe" id="doc"></iframe></div>';
+    $('#doc').srcdoc = r.html;
+    SignPanel($('#sp'), s, {
+      me: BOOT.email, saved: r.saved, quick: r.quick, button: 'اعتماد',
+      submit: a => api('submitSign', BOOT.token, a),
+      done: (res, a) => {
+        M.innerHTML = a.decision === 'HOLD'
+          ? msg('تم تعليق الإخلاء', 'سُجّلت ملاحظاتك وأُشعرت إدارة رأس المال البشري. يمكنك فتح الرابط نفسه لاحقاً للتوقيع بالإخلاء بعد معالجتها.', true)
+          : msg('تم التوقيع بنجاح', 'تم توثيق توقيعك على طلب إخلاء الطرف ' + esc(q.ReqID) + '، وانتقل الطلب إلى الخطوة التالية في المسار.', true);
+        window.scrollTo(0, 0);
+      }
+    });
+    icons(); resizePads();
+  } catch (e) { M.innerHTML = msg('تعذر فتح الطلب', esc(e.message)); }
+});
+function msg(t, b, ok) { return '<div class="card" style="text-align:center;padding:40px"><div style="font-size:42px">' + (ok ? '✅' : '⚠️') + '</div><h2 style="color:var(--p)">' + t + '</h2><p>' + b + '</p></div>'; }
+</script>
+</body>
+</html>

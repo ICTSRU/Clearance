@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('Styles'); ?>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<script>const BOOT = <?!= boot ?>;</script>
+<div id="hdr"></div>
+<div class="sru-tech-bg hero">
+  <div>
+    <div class="t1">منصة إخلاء الطرف <span class="badge en" id="verBadge"></span></div>
+    <div class="t2">نموذج إخلاء طرف <span class="en">HR03P</span> — توقيعات إلكترونية متوازية أو متتالية للجهات · رأس المال البشري · ITOC</div>
+  </div>
+  <div class="userchip" id="userChip"></div>
+</div>
+
+<nav class="tabs no-print" id="tabs">
+  <button data-v="dash" class="on"><i data-lucide="layout-dashboard"></i>لوحة المتابعة</button>
+  <button data-v="new" data-perm="create"><i data-lucide="file-plus-2"></i>طلب إخلاء طرف جديد</button>
+  <button data-v="mine"><i data-lucide="pen-tool"></i>بانتظار توقيعي <span class="chip ss-PENDING hidden" id="mineBadge"></span></button>
+  <button data-v="reg"><i data-lucide="list"></i><span id="regLbl">سجل الطلبات</span></button>
+  <button data-v="mysig"><i data-lucide="signature"></i>توقيعي</button>
+  <button data-v="usr" data-perm="users"><i data-lucide="users"></i>المستخدمون والصلاحيات <span class="chip ss-HOLD hidden" id="accBadge"></span></button>
+  <button data-v="adm" data-perm="settings"><i data-lucide="settings"></i>الإعدادات ودليل الموقّعين</button>
+</nav>
+
+<main>
+  <!-- ========== Dashboard ========== -->
+  <section id="v-dash">
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><h3><i data-lucide="pen-tool"></i>طلبات بانتظار توقيعي</h3><div class="tw" id="dashMine"></div></div>
+    <div class="card"><h3><i data-lucide="activity"></i>الطلبات الجارية — أين وصل كل طلب؟</h3><div class="tw" id="dashActive"></div></div>
+  </section>
+
+  <!-- ========== New request (HR) ========== -->
+  <section id="v-new" class="hidden">
+    <div id="newPipe"></div>
+    <form id="fNew" autocomplete="off">
+      <div class="card"><h3><span class="n">1</span>بيانات الموظف — تستكملها إدارة رأس المال البشري</h3>
+        <div class="grid">
+          <div class="f"><label>الاسم <span class="en hint">NAME</span> <span class="rq">*</span></label><input name="name" required></div>
+          <div class="f"><label>الرقم الوظيفي <span class="en hint">EMP NO</span> <span class="rq">*</span></label><input name="empNo" class="en" required></div>
+          <div class="f"><label>الوظيفة <span class="en hint">JOB TITLE</span> <span class="rq">*</span></label><input name="jobTitle" required></div>
+          <div class="f"><label>تاريخ التعيين <span class="en hint">JOINING DATE</span></label><input name="joiningDate" type="date"></div>
+          <div class="f"><label>الإدارة <span class="en hint">DEPT</span> <span class="rq">*</span></label><select name="dept" id="deptSel" required><option value="">— اختر الإدارة —</option></select></div>
+          <div class="f"><label>القسم <span class="en hint">SECTION</span></label><input name="section" list="deptList" placeholder="اختر من القائمة أو اكتب القسم"><datalist id="deptList"></datalist></div>
+          <div class="f"><label>البريد الجامعي للموظف <span class="hint">(لإرسال طلب توقيعه)</span></label><input name="email" type="email" class="en" placeholder="name@sr.edu.sa"></div>
+          <div class="f"><label>الجوال</label><input name="mobile" class="en" placeholder="05xxxxxxxx"></div>
+        </div>
+      </div>
+
+      <div class="card"><h3><span class="n">2</span>بيانات ترك العمل</h3>
+        <div class="grid">
+          <div class="f"><label>تاريخ البدء بإخلاء الطرف <span class="en hint">CLEARANCE START DATE</span> <span class="rq">*</span></label><input name="clearanceStartDate" type="date" required></div>
+          <div class="f"><label>تاريخ آخر يوم عمل <span class="en hint">LAST WORK DAY</span> <span class="rq">*</span></label><input name="lastWorkDay" type="date" required></div>
+          <div class="f"><label>سبب ترك العمل <span class="en hint">Reason of leaving</span> <span class="rq">*</span></label><select name="reason" id="reasonSel" required></select></div>
+          <div class="f hidden" id="reasonDet"><label>توضيح السبب <span class="rq">*</span></label><input name="reasonDetails"></div>
+          <div class="f"><label>إسم القائم بالأعمال <span class="en hint">Acting employee</span></label><input name="actingName"></div>
+          <div class="f"><label>بريد القائم بالأعمال</label><input name="actingEmail" type="email" class="en" placeholder="name@sr.edu.sa"></div>
+        </div>
+        <div class="f" style="margin-top:12px"><label>ملاحظات رأس المال البشري</label><textarea name="notes" placeholder="اختياري"></textarea></div>
+      </div>
+
+      <div class="card"><h3><span class="n">3</span>مسار توقيعات الجهات</h3>
+        <div class="modes" id="modes"></div>
+        <div class="tw"><table class="t rt" id="routeTbl"></table></div>
+        <div class="hint" style="margin-top:6px">ألغِ تحديد الجهة غير المعنية (تظهر في النموذج «لا ينطبق»). البيانات الافتراضية للموقّعين من «دليل الموقّعين» في الإعدادات، ويمكن تعديلها لهذا الطلب فقط.</div>
+        <div class="pp-gt">معاينة مسار الجهات</div><div id="routePrev"></div>
+      </div>
+
+      <div class="card"><h3><span class="n">4</span>توقيع الموظف والاعتماد النهائي — بعد اكتمال توقيعات الجهات</h3>
+        <div class="tw"><table class="t rt" id="finTbl"></table></div>
+        <div id="empNow" class="hidden" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card row no-print">
+        <span class="hint">عند الحفظ يُنشأ رقم الطلب، وتُرسل روابط التوقيع إلى الجهات وفق المسار المحدد، ويُتابع الطلب من «سجل الطلبات».</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="btnReset"><i data-lucide="rotate-ccw"></i>تفريغ</button>
+        <button type="submit" class="btn"><i data-lucide="send"></i>حفظ وإرسال للتوقيع</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- ========== Waiting for my signature ========== -->
+  <section id="v-mine" class="hidden">
+    <div class="card"><h3><i data-lucide="pen-tool"></i>طلبات إخلاء الطرف بانتظار توقيعي</h3><div class="tw" id="mineList"></div>
+      <div class="hint" style="margin-top:8px">اضغط الطلب لمراجعته، ثم اختر «إخلاء الطرف» ووقّع، أو «تعليق الإخلاء» مع ذكر المستحقات أو الملاحظات.</div></div>
+  </section>
+
+  <!-- ========== Register ========== -->
+  <section id="v-reg" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <input id="q" placeholder="بحث: رقم الطلب، الاسم، الرقم الوظيفي، الإدارة…" style="max-width:360px">
+        <select id="fSt" style="max-width:220px"><option value="">كل الحالات</option></select>
+        <span class="spacer"></span>
+        <button class="btn ghost sm" id="btnCsv"><i data-lucide="download"></i>تصدير CSV</button>
+        <button class="btn ghost sm" id="btnReload"><i data-lucide="refresh-cw"></i>تحديث</button>
+      </div>
+      <div class="tw" id="regTbl"></div>
+    </div>
+  </section>
+
+  <!-- ========== Request view ========== -->
+  <section id="v-req" class="hidden"><div id="reqView"></div></section>
+
+  <!-- ========== Users ========== -->
+  <section id="v-usr" class="hidden">
+    <div class="card"><h3><i data-lucide="user-plus"></i>إضافة / تعديل مستخدم</h3>
+      <div class="grid">
+        <div class="f"><label>البريد الجامعي</label><input id="uEmail" class="en" placeholder="name@sr.edu.sa"></div>
+        <div class="f"><label>الاسم</label><input id="uName"></div>
+        <div class="f"><label>الدور</label><select id="uRole"></select></div>
+        <div class="f"><label>الإدارة</label><input id="uDept" placeholder="مثال: إدارة رأس المال البشري"></div>
+      </div>
+      <div class="row" style="margin-top:10px"><span class="hint">دور <b>HR</b> لموظفي رأس المال البشري (إنشاء الطلبات ومتابعتها). الموقّعون من الجهات لا يحتاجون إضافة — يدخلون بحساباتهم الجامعية ويرون طلباتهم فقط.</span><span class="spacer"></span><button class="btn" id="uSave">حفظ</button></div>
+    </div>
+    <div class="card"><h3><i data-lucide="inbox"></i>طلبات الوصول المعلّقة</h3><div class="tw" id="accReqs"></div></div>
+    <div class="card"><h3><i data-lucide="users"></i>المستخدمون</h3><div class="tw" id="usrTbl"></div></div>
+  </section>
+
+  <!-- ========== Settings ========== -->
+  <section id="v-adm" class="hidden">
+    <div class="card"><h3><i data-lucide="book-user"></i>دليل الموقّعين الافتراضي</h3>
+      <div class="hint" style="margin-bottom:8px">يُعبّأ تلقائياً في كل طلب جديد. «الرئيس المباشر» و«الإدارة الأكاديمية» و«الموظف» تُحدد لكل طلب. العبارات السريعة تظهر للموقّع كأزرار (افصل بينها بـ | ).</div>
+      <div class="tw"><table class="t rt" id="dirTbl"></table></div>
+      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" id="dirSave"><i data-lucide="save"></i>حفظ الدليل</button></div>
+    </div>
+    <div class="two">
+      <div class="card"><h3><i data-lucide="bell-ring"></i>الأتمتة والروابط</h3><div id="autoBox"></div></div>
+      <div class="card"><h3><i data-lucide="sliders-horizontal"></i>الإعدادات</h3><div class="tw" id="setTbl"></div></div>
+    </div>
+    <div class="card"><h3><i data-lucide="log-in"></i>سجل الدخول (آخر 150)</h3><div class="tw" id="logTbl"></div></div>
+  </section>
+</main>
+
+<div id="ftr"></div>
+<?!= include('Common'); ?>
+<script>
+let B = null, LIST = { reqs: [], steps: [] }, CUR = null, ROUTE = [], FIN = {}, EMP_BOX = null, ADM = null;
+const has = p => !!B && B.perms.indexOf(p) > -1;
+const meEmail = () => (B ? B.me.email : BOOT.email).toLowerCase();
+
+document.addEventListener('DOMContentLoaded', async () => {
+  $('#hdr').innerHTML = brandHeader(BOOT.config);
+  $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
+  $('#verBadge').textContent = 'v' + BOOT.version;
+  $('#userChip').textContent = (BOOT.name || '') + ' · ' + BOOT.email;
+  busy(true, 'جارٍ تحميل المنصة…');
+  try { B = await api('getBootstrap'); } catch (e) { busy(false); return toast(e.message, 'err'); }
+  busy(false);
+  $$('#tabs button[data-perm]').forEach(b => b.classList.toggle('hidden', !has(b.dataset.perm)));
+  if (!has('view')) $('#regLbl').textContent = 'طلباتي';
+  $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'mysig') { window.open(B.url + '?page=mysig', '_top'); return; } show(b.dataset.v); };
+  if (has('create')) buildNew();
+  fillStatusFilter();
+  show('dash');
+  if (BOOT.openReq) openReq(BOOT.openReq);
+  if (has('users')) api('getAdminData').then(d => setAccBadge(d.requests.length)).catch(() => { });
+  icons();
+});
+
+function show(v, noLoad) {
+  $$('main>section').forEach(s => s.classList.toggle('hidden', s.id !== 'v-' + v));
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (!noLoad && ['dash', 'reg', 'mine'].indexOf(v) > -1) loadList();
+  if (v === 'usr' || v === 'adm') loadAdmin();
+  if (v === 'new') resizePads();
+  window.scrollTo(0, 0);
+}
+
+/* ================= Lists ================= */
+async function loadList() {
+  try { LIST = await api('listRequests'); } catch (e) { return toast(e.message, 'err'); }
+  renderDash(); renderReg(); renderMine();
+}
+const stepsOfReq = id => LIST.steps.filter(s => s.ReqID === id);
+const holdOf = id => stepsOfReq(id).some(s => s.Status === 'HOLD');
+function myPending() {
+  const open = {}; LIST.reqs.forEach(r => { if (r.Status === 'IN_DEPTS' || r.Status === 'IN_FINAL') open[r.ReqID] = r; });
+  return LIST.steps.filter(s => open[s.ReqID] && String(s.SignerEmail).toLowerCase() === meEmail() && (s.Status === 'PENDING' || s.Status === 'HOLD'))
+    .map(s => Object.assign({ req: open[s.ReqID] }, s));
+}
+function prog(r) {
+  const t = Number(r.StepsTotal) || 0, s = Number(r.StepsSigned) || 0, p = t ? Math.round(100 * s / t) : 0;
+  return '<div class="row" style="gap:6px;flex-wrap:nowrap"><div class="prog" style="flex:1"><div style="width:' + p + '%"></div></div><span class="hint en">' + s + '/' + t + '</span></div>';
+}
+function ageDays(iso) { return iso ? Math.max(0, Math.floor((Date.now() - new Date(String(iso).replace(' ', 'T')).getTime()) / 86400000)) : ''; }
+
+function renderDash() {
+  const R = LIST.reqs, act = R.filter(r => r.Status === 'IN_DEPTS' || r.Status === 'IN_FINAL');
+  const mon = today().slice(0, 7);
+  const k = [
+    ['الطلبات الجارية', act.length, '', 'reg:active'],
+    ['بانتظار توقيعي', myPending().length, 'w', 'mine'],
+    ['معلّقة لدى جهة', act.filter(r => holdOf(r.ReqID)).length, 'e', 'reg:hold'],
+    ['بانتظار الاعتماد النهائي', R.filter(r => r.Status === 'IN_FINAL').length, 'b', 'reg:IN_FINAL'],
+    ['مكتملة هذا الشهر', R.filter(r => r.Status === 'COMPLETED' && String(r.CompletedAt).slice(0, 7) === mon).length, 'o', 'reg:COMPLETED']
+  ];
+  $('#kpis').innerHTML = k.map(x => '<div class="kpi click ' + x[2] + '" tabindex="0" data-go="' + x[3] + '"><div class="v">' + x[1] + '</div><div class="l">' + x[0] + '</div><span class="kpi-go">عرض ←</span></div>').join('');
+  $$('#kpis .kpi').forEach(el => el.onclick = () => {
+    const g = el.dataset.go;
+    if (g === 'mine') return show('mine');
+    show('reg', true); $('#fSt').value = g.split(':')[1]; renderReg();
+  });
+  const mine = myPending();
+  $('#dashMine').innerHTML = mine.length ? '<table class="t"><tr><th>رقم الطلب</th><th>الموظف</th><th>الإدارة</th><th>المطلوب منك</th><th>منذ</th><th></th></tr>' +
+    mine.map(s => '<tr class="click" data-id="' + esc(s.ReqID) + '"><td class="en">' + esc(s.ReqID) + '</td><td>' + esc(s.req.EmpName) + '</td><td>' + esc(s.req.Dept) + '</td><td>' + esc(s.LabelAr) + ' ' + schip(s.Status) +
+      '</td><td>' + ageDays(s.RequestedAt) + ' يوم</td><td><button class="btn sm">وقّع الآن</button></td></tr>').join('') + '</table>' : '<div class="empty">لا توجد طلبات بانتظار توقيعك ✓</div>';
+  $('#dashActive').innerHTML = act.length ? '<table class="t"><tr><th>رقم الطلب</th><th>الموظف</th><th>الإدارة</th><th>المسار</th><th>التقدم</th><th>الخطوة الحالية</th><th>الحالة</th></tr>' +
+    act.map(r => '<tr class="click" data-id="' + esc(r.ReqID) + '"><td class="en">' + esc(r.ReqID) + '</td><td>' + esc(r.EmpName) + '</td><td>' + esc(r.Dept) + '</td><td>' + esc(MODE_AR[r.Mode] || '') +
+      '</td><td style="min-width:120px">' + prog(r) + '</td><td>' + esc(r.CurrentStepLabel) + (holdOf(r.ReqID) ? ' <span class="chip ss-HOLD">معلّق</span>' : '') + '</td><td>' + chip(r.Status) + '</td></tr>').join('') + '</table>'
+    : '<div class="empty">لا توجد طلبات جارية</div>';
+  bindRows('#dashMine'); bindRows('#dashActive');
+  const n = mine.length; $('#mineBadge').textContent = n; $('#mineBadge').classList.toggle('hidden', !n);
+}
+function bindRows(sel) { $$(sel + ' tr.click').forEach(tr => tr.onclick = () => openReq(tr.dataset.id)); }
+
+function fillStatusFilter() {
+  $('#fSt').innerHTML = '<option value="">كل الحالات</option><option value="active">الجارية</option><option value="hold">معلّقة لدى جهة</option>' +
+    Object.keys(STATUS_AR).map(k => '<option value="' + k + '">' + STATUS_AR[k] + '</option>').join('');
+  $('#fSt').onchange = renderReg; $('#q').oninput = renderReg;
+  $('#btnReload').onclick = loadList; $('#btnCsv').onclick = exportCsv;
+}
+function filtered() {
+  const q = $('#q').value.trim().toLowerCase(), st = $('#fSt').value;
+  return LIST.reqs.filter(r => {
+    if (st === 'active' && !(r.Status === 'IN_DEPTS' || r.Status === 'IN_FINAL')) return false;
+    if (st === 'hold' && !((r.Status === 'IN_DEPTS' || r.Status === 'IN_FINAL') && holdOf(r.ReqID))) return false;
+    if (st && st !== 'active' && st !== 'hold' && r.Status !== st) return false;
+    return !q || [r.ReqID, r.EmpName, r.EmpNo, r.Dept, r.Section, r.JobTitle, r.Reason].join(' ').toLowerCase().indexOf(q) > -1;
+  });
+}
+function renderReg() {
+  const rows = filtered();
+  $('#regTbl').innerHTML = rows.length ? '<table class="t"><tr><th>رقم الطلب</th><th>الموظف</th><th>الرقم الوظيفي</th><th>الإدارة</th><th>السبب</th><th>آخر يوم عمل</th><th>المسار</th><th>التقدم</th><th>الخطوة الحالية</th><th>الحالة</th><th>أُنشئ</th></tr>' +
+    rows.map(r => '<tr class="click" data-id="' + esc(r.ReqID) + '"><td class="en">' + esc(r.ReqID) + '</td><td>' + esc(r.EmpName) + '</td><td class="en">' + esc(r.EmpNo) + '</td><td>' + esc(r.Dept) +
+      '</td><td>' + esc(r.Reason) + '</td><td class="en">' + d10(r.LastWorkDay) + '</td><td>' + esc(MODE_AR[r.Mode] || '') + '</td><td style="min-width:110px">' + prog(r) + '</td><td>' + esc(r.CurrentStepLabel) +
+      (holdOf(r.ReqID) && r.Status !== 'COMPLETED' ? ' <span class="chip ss-HOLD">معلّق</span>' : '') + '</td><td>' + chip(r.Status) + '</td><td class="en">' + dt16(r.CreatedAt) + '</td></tr>').join('') + '</table>'
+    : '<div class="empty">لا توجد طلبات مطابقة</div>';
+  bindRows('#regTbl');
+}
+function renderMine() {
+  const mine = myPending();
+  $('#mineList').innerHTML = mine.length ? '<table class="t"><tr><th>رقم الطلب</th><th>الموظف</th><th>الرقم الوظيفي</th><th>الإدارة</th><th>آخر يوم عمل</th><th>جهتك</th><th>الحالة</th><th></th></tr>' +
+    mine.map(s => '<tr class="click" data-id="' + esc(s.ReqID) + '"><td class="en">' + esc(s.ReqID) + '</td><td>' + esc(s.req.EmpName) + '</td><td class="en">' + esc(s.req.EmpNo) + '</td><td>' + esc(s.req.Dept) +
+      '</td><td class="en">' + d10(s.req.LastWorkDay) + '</td><td>' + esc(s.LabelAr) + '</td><td>' + schip(s.Status) + '</td><td><button class="btn sm">مراجعة وتوقيع</button></td></tr>').join('') + '</table>'
+    : '<div class="empty">لا توجد طلبات بانتظار توقيعك ✓</div>';
+  bindRows('#mineList');
+}
+function exportCsv() {
+  const cols = ['ReqID', 'EmpName', 'EmpNo', 'JobTitle', 'Dept', 'Section', 'JoiningDate', 'LastWorkDay', 'ClearanceStartDate', 'Reason', 'ReasonDetails', 'ActingEmployee', 'Mode', 'Status', 'StepsSigned', 'StepsTotal', 'CurrentStepLabel', 'CreatedAt', 'CreatedBy', 'CompletedAt', 'PdfUrl'];
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = '﻿' + cols.join(',') + '\n' + filtered().map(r => cols.map(c => q(r[c])).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'clearance_requests_' + today() + '.csv'; a.click();
+}
+
+/* ================= Request view ================= */
+async function openReq(id) {
+  busy(true, 'جارٍ فتح الطلب…');
+  try { CUR = await api('getRequest', id); renderReq(); show('req', true); } catch (e) { toast(e.message, 'err'); }
+  busy(false);
+}
+function renderReq() {
+  const r = CUR.req, V = $('#reqView'), man = CUR.canManage, open = r.Status === 'IN_DEPTS' || r.Status === 'IN_FINAL';
+  const emp = CUR.steps.find(s => s.Key === 'EMPLOYEE' && s.Status === 'PENDING');
+  V.innerHTML =
+    '<div class="req-h no-print"><button class="btn ghost sm" id="back"><i data-lucide="arrow-right"></i>رجوع</button><h2><span class="en">' + esc(r.ReqID) + '</span> — ' + esc(r.EmpName) + '</h2>' + chip(r.Status) +
+    '<span class="spacer"></span>' + (r.PdfUrl ? '<a class="btn blue sm" href="' + esc(r.PdfUrl) + '" target="_blank"><i data-lucide="file-down"></i>النموذج PDF</a>' : '') +
+    '<button class="btn ghost sm" id="prt"><i data-lucide="printer"></i>طباعة</button>' +
+    (man && r.Status === 'COMPLETED' ? '<button class="btn ghost sm" id="regen"><i data-lucide="refresh-cw"></i>إعادة توليد PDF</button>' : '') +
+    (man ? '<button class="btn ghost sm" id="aud"><i data-lucide="history"></i>سجل الإجراءات</button>' : '') +
+    (man && open ? '<button class="btn red sm" id="cnl"><i data-lucide="ban"></i>إلغاء الطلب</button>' : '') + '</div>' +
+    (r.Status === 'CANCELLED' ? '<div class="card" style="border-right:4px solid var(--err)"><b>الطلب ملغى:</b> ' + esc(r.CancelledReason) + '</div>' : '') +
+    renderPipeline(CUR.pipeline) +
+    '<div id="mySign"></div>' +
+    (man && emp ? '<div class="card no-print" style="border-right:4px solid var(--b)"><div class="row"><b style="color:var(--b)">دور توقيع الموظف</b><span class="hint">' +
+      (emp.SignerEmail ? 'أُرسل رابط التوقيع إلى ' + esc(emp.SignerEmail) + '. ' : 'لا يوجد بريد فعّال للموظف. ') + 'يمكن أخذ توقيعه حضورياً الآن.</span><span class="spacer"></span><button class="btn blue sm" id="inp"><i data-lucide="hand"></i>توقيع الموظف حضورياً</button></div><div id="inpBox" style="margin-top:10px"></div></div>' : '') +
+    '<div class="card"><h3><i data-lucide="list-checks"></i>الجهات والتوقيعات</h3><div class="tw">' + stepsTable(man && open) + '</div></div>' +
+    '<div class="card"><h3><i data-lucide="file-text"></i>نموذج إخلاء طرف — HR03P</h3><iframe class="docframe" id="doc"></iframe></div>' +
+    '<div id="audBox"></div>';
+  $('#doc').srcdoc = CUR.html;
+  $('#back').onclick = () => show(has('view') ? 'reg' : 'mine');
+  $('#prt').onclick = () => { try { $('#doc').contentWindow.focus(); $('#doc').contentWindow.print(); } catch (e) { window.print(); } };
+  if ($('#cnl')) $('#cnl').onclick = async () => {
+    const why = prompt('سبب إلغاء الطلب:'); if (!why) return;
+    busy(true); try { CUR = await api('cancelRequest', r.ReqID, why); renderReq(); toast('تم إلغاء الطلب', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false);
+  };
+  if ($('#regen')) $('#regen').onclick = async () => { busy(true); try { await api('regeneratePdf', r.ReqID); CUR = await api('getRequest', r.ReqID); renderReq(); toast('تم توليد PDF', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false); };
+  if ($('#aud')) $('#aud').onclick = async () => {
+    busy(true); try {
+      const a = await api('getAudit', r.ReqID);
+      $('#audBox').innerHTML = '<div class="card"><h3><i data-lucide="history"></i>سجل الإجراءات</h3><div class="tw"><table class="t"><tr><th>الوقت</th><th>الإجراء</th><th>بواسطة</th><th>التفاصيل</th></tr>' +
+        a.map(x => '<tr><td class="en">' + dt16(x.Timestamp) + '</td><td>' + esc(x.Action) + '</td><td class="en">' + esc(x.By) + '</td><td>' + esc(x.Details) + '</td></tr>').join('') + '</table></div></div>';
+      icons(); $('#audBox').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) { toast(e.message, 'err'); } busy(false);
+  };
+  if ($('#inp')) $('#inp').onclick = () => {
+    SignPanel($('#inpBox'), emp, {
+      inPerson: true, me: meEmail(), title: 'توقيع الموظف ' + r.EmpName + ' حضورياً', button: 'اعتماد توقيع الموظف',
+      submit: a => api('signStep', emp.StepID, a), done: res => { CUR = res; renderReq(); loadList(); }
+    });
+    resizePads();
+  };
+  // my own pending signature(s)
+  const host = $('#mySign');
+  (CUR.mine || []).forEach(st => {
+    const d = document.createElement('div'); host.appendChild(d);
+    SignPanel(d, st, {
+      me: meEmail(), saved: B.saved, quick: CUR.quick[st.Key] || [], button: 'اعتماد',
+      submit: a => api('signStep', st.StepID, a),
+      done: async (res, a) => { CUR = res; if (a.saveAsMine) { try { B.saved = (await api('getMySignature')).saved; } catch (e) { } } renderReq(); loadList(); }
+    });
+  });
+  $$('#reqView [data-act]').forEach(b => b.onclick = () => stepAction(b.dataset.act, b.dataset.sid));
+  icons(); resizePads();
+}
+function stepsTable(manage) {
+  const rows = CUR.steps.map(s =>
+    '<tr><td>' + (s.Phase === 'DEPT' ? 'الجهات · م' + esc(s.Seq) : 'الاعتماد النهائي') + '</td><td><b>' + esc(s.LabelAr) + '</b><br><span class="hint en">' + esc(s.LabelEn) + '</span></td>' +
+    '<td>' + esc(s.SignerName || '') + (s.SignerTitle ? '<br><span class="hint">' + esc(s.SignerTitle) + '</span>' : '') + '<br><span class="hint en">' + esc(s.SignerEmail || '—') + '</span></td>' +
+    '<td>' + schip(s.Status) + '</td><td class="en">' + dt16(s.SignedAt) + (s.Method ? '<br><span class="hint">' + esc(METHOD_AR[s.Method] || s.Method) + '</span>' : '') + '</td>' +
+    '<td style="max-width:280px;white-space:pre-line">' + esc(s.Remarks || '') + '</td>' +
+    (manage ? '<td class="no-print" style="white-space:nowrap">' +
+      ((s.Status === 'PENDING' || s.Status === 'HOLD') && s.SignerEmail ? '<button class="btn ghost sm" data-act="resend" data-sid="' + s.StepID + '" title="إعادة إرسال رابط التوقيع"><i data-lucide="mail"></i>إعادة إرسال</button> ' : '') +
+      (s.Status !== 'SIGNED' && s.Status !== 'NA' ? '<button class="btn ghost sm" data-act="reassign" data-sid="' + s.StepID + '" title="تغيير الموقّع"><i data-lucide="user-cog"></i>تغيير الموقّع</button>' : '') + '</td>' : '') + '</tr>').join('');
+  return '<table class="t mgr"><tr><th>المرحلة</th><th>الجهة</th><th>الموقّع</th><th>الحالة</th><th>وقت التوقيع</th><th>الملاحظات</th>' + (manage ? '<th class="no-print">إجراءات</th>' : '') + '</tr>' + rows + '</table>';
+}
+async function stepAction(act, sid) {
+  const s = CUR.steps.find(x => x.StepID === sid);
+  if (act === 'resend') {
+    busy(true); try { await api('resendStep', sid); toast('أُعيد إرسال رابط التوقيع إلى ' + s.SignerEmail, 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false);
+  }
+  if (act === 'reassign') {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div class="box" style="max-width:520px"><div class="mh"><b>تغيير موقّع: ' + esc(s.LabelAr) + '</b><button class="btn ghost sm" data-x>إغلاق</button></div><div class="mb">' +
+      '<div class="grid"><div class="f"><label>الاسم</label><input id="raN" value="' + esc(s.SignerName || '') + '"></div><div class="f"><label>المنصب</label><input id="raT" value="' + esc(s.SignerTitle || '') + '"></div>' +
+      '<div class="f"><label>البريد الجامعي</label><input id="raE" class="en" value="' + esc(s.SignerEmail || '') + '"></div></div>' +
+      '<div class="row" style="margin-top:12px"><span class="hint">إذا كان دور هذه الجهة قد حان، يُرسل رابط جديد للموقّع الجديد ويُلغى الرابط السابق.</span><span class="spacer"></span><button class="btn" id="raGo">حفظ</button></div></div></div>';
+    document.body.appendChild(m);
+    m.querySelector('[data-x]').onclick = () => m.remove();
+    $('#raGo').onclick = async () => {
+      busy(true); try { CUR = await api('reassignStep', sid, { name: $('#raN').value.trim(), title: $('#raT').value.trim(), email: $('#raE').value.trim() }); m.remove(); renderReq(); toast('تم تغيير الموقّع', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false);
+    };
+  }
+}
+
+/* ================= New request (HR) ================= */
+function buildNew() {
+  const sel = $('#deptSel');
+  sel.innerHTML = '<option value="">— اختر الإدارة —</option>' + B.deptGroups.map(g => '<optgroup label="' + esc(g.label) + '">' + g.items.map(n => '<option>' + esc(n) + '</option>').join('') + '</optgroup>').join('');
+  $('#deptList').innerHTML = B.deptGroups.map(g => g.items.map(n => '<option value="' + esc(n) + '">').join('')).join('');
+  $('#reasonSel').innerHTML = '<option value="">— اختر —</option>' + B.reasons.map(x => '<option>' + esc(x) + '</option>').join('');
+  $('#reasonSel').onchange = () => $('#reasonDet').classList.toggle('hidden', $('#reasonSel').value !== 'أخرى');
+  $('#modes').innerHTML = ['PARALLEL', 'SEQUENTIAL', 'MIXED'].map(m => '<label class="mode"><input type="radio" name="mode" value="' + m + '"><div><b>' +
+    { PARALLEL: 'متوازٍ', SEQUENTIAL: 'متتالٍ', MIXED: 'مختلط (مراحل)' }[m] + '</b><span>' + MODE_DESC[m] + '</span></div></label>').join('');
+  $('#modes').onchange = () => { renderRoute(); };
+  $('#fNew').addEventListener('input', e => { if (e.target.closest('#fNew .grid') || e.target.name === 'name') updateNewPipe(); });
+  $('#fNew').onsubmit = submitNew;
+  $('#btnReset').onclick = () => { if (confirm('تفريغ النموذج؟')) resetNew(); };
+  resetNew();
+}
+function resetNew() {
+  $('#fNew').reset();
+  $('#fNew [name=clearanceStartDate]').value = today();
+  $('#reasonDet').classList.add('hidden');
+  const def = (B.settings.DEFAULT_MODE || 'PARALLEL');
+  ($('#modes input[value=' + def + ']') || $('#modes input')).checked = true;
+  ROUTE = B.directory.filter(d => d.phase === 'DEPT').map(d => ({ key: d.key, labelAr: d.labelAr, labelEn: d.labelEn, included: d.included, seq: d.seq || 1, name: d.name || '', title: d.title || '', email: d.email || '', perRequest: d.perRequest }));
+  FIN = {}; B.directory.filter(d => d.phase === 'FINAL').forEach(d => FIN[d.key] = { key: d.key, labelAr: d.labelAr, labelEn: d.labelEn, included: d.included, name: d.name || '', title: d.title || '', email: d.email || '' });
+  renderRoute(); renderFin();
+}
+const modeVal = () => ($('#modes input:checked') || {}).value || 'PARALLEL';
+function renderRoute() {
+  const m = modeVal(), ord = m === 'SEQUENTIAL', mix = m === 'MIXED';
+  let n = 0;
+  $('#routeTbl').innerHTML = '<tr><th>مشمولة</th>' + (ord ? '<th>الترتيب</th>' : '') + (mix ? '<th>المرحلة</th>' : '') + '<th>الجهة</th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th></tr>' +
+    ROUTE.map((r, i) => {
+      if (r.included) n++;
+      return '<tr class="' + (r.included ? '' : 'off') + '" data-i="' + i + '"><td><input type="checkbox" data-f="included" ' + (r.included ? 'checked' : '') + ' style="width:auto"></td>' +
+        (ord ? '<td><div class="ord"><button type="button" data-mv="-1" title="أعلى">▲</button><button type="button" data-mv="1" title="أسفل">▼</button>' + (m === 'SEQUENTIAL' && r.included ? '<b class="en" style="margin-right:6px">' + n + '</b>' : '') + '</div></td>' : '') +
+        (mix ? '<td><input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + esc(r.seq) + '"></td>' : '') +
+        '<td class="lbl">' + esc(r.labelAr) + '<small class="en">' + esc(r.labelEn) + '</small>' + (r.perRequest ? '<small style="color:var(--warn)">يُحدد لكل طلب</small>' : '') + '</td>' +
+        '<td><input data-f="name" value="' + esc(r.name) + '"></td><td><input data-f="title" value="' + esc(r.title) + '"></td>' +
+        '<td><input data-f="email" class="en" value="' + esc(r.email) + '" placeholder="name@sr.edu.sa"></td></tr>';
+    }).join('');
+  $$('#routeTbl tr[data-i]').forEach(tr => {
+    const r = ROUTE[+tr.dataset.i];
+    $$('input[data-f]', tr).forEach(inp => inp.oninput = inp.onchange = () => {
+      const f = inp.dataset.f;
+      r[f] = f === 'included' ? inp.checked : (f === 'seq' ? Math.max(1, Number(inp.value) || 1) : inp.value.trim());
+      if (f === 'included') renderRoute(); else renderRoutePrev();
+    });
+    $$('button[data-mv]', tr).forEach(b => b.onclick = () => {
+      const i = +tr.dataset.i, j = i + Number(b.dataset.mv);
+      if (j < 0 || j >= ROUTE.length) return;
+      [ROUTE[i], ROUTE[j]] = [ROUTE[j], ROUTE[i]]; renderRoute();
+    });
+  });
+  renderRoutePrev();
+}
+function routeGroups() {
+  const m = modeVal(); let n = 0;
+  const inc = ROUTE.filter(r => r.included).map(r => ({ label: r.labelAr, who: r.name, status: 'WAITING', seq: m === 'PARALLEL' ? 1 : (m === 'SEQUENTIAL' ? ++n : r.seq) }));
+  const seqs = [...new Set(inc.map(x => x.seq))].sort((a, b) => a - b);
+  return seqs.map(q => ({ seq: q, items: inc.filter(x => x.seq === q) }));
+}
+function renderRoutePrev() { $('#routePrev').innerHTML = routeGroups().length ? renderGroups(routeGroups()) : '<div class="empty">اختر جهة واحدة على الأقل</div>'; updateNewPipe(); }
+function renderFin() {
+  const e = FIN.EMPLOYEE || {};
+  $('#finTbl').innerHTML = '<tr><th>الترتيب</th><th>الخطوة</th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th></tr>' +
+    '<tr><td class="en">1</td><td class="lbl">' + esc(e.labelAr || 'الموظف') + '<small>إقرار الموظف — <label style="display:inline-flex;gap:4px;align-items:center"><input type="checkbox" id="empInc" ' + (e.included !== false ? 'checked' : '') + ' style="width:auto"> مطلوب</label></small></td>' +
+    '<td colspan="3"><span class="hint">يُؤخذ من بيانات الموظف أعلاه — يصله رابط التوقيع على بريده، أو يوقّع حضورياً لدى رأس المال البشري.</span> <label class="row" style="gap:6px;display:inline-flex;margin-top:4px"><input type="checkbox" id="empNowChk" style="width:auto"> يوقّع الموظف الآن حضورياً</label></td></tr>' +
+    ['FINANCE_MANAGER', 'HR_MANAGER'].map((k, i) => { const f = FIN[k] || {}; return '<tr data-k="' + k + '"><td class="en">' + (i + 2) + '</td><td class="lbl">' + esc(f.labelAr) + '<small class="en">' + esc(f.labelEn) + '</small></td>' +
+      '<td><input data-f="name" value="' + esc(f.name) + '"></td><td><input data-f="title" value="' + esc(f.title) + '"></td><td><input data-f="email" class="en" value="' + esc(f.email) + '" placeholder="name@sr.edu.sa"></td></tr>'; }).join('');
+  $$('#finTbl tr[data-k] input').forEach(inp => inp.oninput = () => { FIN[inp.closest('tr').dataset.k][inp.dataset.f] = inp.value.trim(); updateNewPipe(); });
+  $('#empInc').onchange = () => { FIN.EMPLOYEE.included = $('#empInc').checked; if (!FIN.EMPLOYEE.included) { $('#empNowChk').checked = false; $('#empNow').classList.add('hidden'); } updateNewPipe(); };
+  $('#empNowChk').onchange = () => {
+    const on = $('#empNowChk').checked && FIN.EMPLOYEE.included !== false;
+    $('#empNow').classList.toggle('hidden', !on);
+    if (on && !EMP_BOX) EMP_BOX = SigBox($('#empNow'), { title: 'توقيع الموظف (حضورياً)', me: '', allowRemote: false, offerSave: false, drawLabel: 'يوقّع الموظف الآن على هذا الجهاز', getSigner: () => ({ name: $('#fNew [name=name]').value }) });
+    resizePads();
+  };
+}
+function updateNewPipe() {
+  const nm = ($('#fNew [name=name]') || {}).value || '';
+  const g = routeGroups(), inc = ROUTE.filter(r => r.included).length;
+  const fin = [];
+  if (!FIN.EMPLOYEE || FIN.EMPLOYEE.included !== false) fin.push({ key: 'EMPLOYEE', label: 'الموظف', sub: nm, state: 'todo' });
+  ['FINANCE_MANAGER', 'HR_MANAGER'].forEach(k => FIN[k] && fin.push({ key: k, label: FIN[k].labelAr, sub: FIN[k].name, state: 'todo' }));
+  const p = {
+    stages: [{ label: 'البيانات الأساسية', sub: 'رأس المال البشري', state: 'active' }, { label: 'توقيعات الجهات', sub: (MODE_AR[modeVal()] || '') + ' · ' + inc + ' جهات', state: 'todo' }].concat(fin).concat([{ label: 'مكتمل', sub: 'إصدار النموذج PDF', state: 'todo' }]),
+    current: [{ label: 'استكمال البيانات الأساسية', who: 'إدارة رأس المال البشري' }],
+    next: g.map(x => ({ label: 'المرحلة ' + x.seq + ': ' + x.items.map(i => i.label).join('، ') })).concat(fin.map(f => ({ label: f.label + (f.sub ? ' — ' + f.sub : '') }))).concat([{ label: 'اكتمال إخلاء الطرف وإصدار النموذج PDF وإرساله' }]),
+    groups: null, mode: modeVal(), signed: 0, total: inc + fin.length, status: 'NEW'
+  };
+  $('#newPipe').innerHTML = renderPipeline(p); icons();
+}
+async function submitNew(ev) {
+  ev.preventDefault();
+  const F = Object.fromEntries(new FormData($('#fNew')).entries());
+  try {
+    const p = {
+      emp: { name: F.name.trim(), empNo: F.empNo.trim(), email: F.email.trim(), mobile: F.mobile.trim(), jobTitle: F.jobTitle.trim(), dept: F.dept, section: F.section.trim(), joiningDate: F.joiningDate },
+      lastWorkDay: F.lastWorkDay, clearanceStartDate: F.clearanceStartDate, reason: F.reason, reasonDetails: (F.reasonDetails || '').trim(),
+      acting: { name: F.actingName.trim(), email: F.actingEmail.trim() }, notes: F.notes.trim(), mode: modeVal(),
+      steps: ROUTE.map(r => ({ key: r.key, included: r.included, seq: r.seq, name: r.name, title: r.title, email: r.email }))
+        .concat([{ key: 'EMPLOYEE', included: FIN.EMPLOYEE.included !== false }])
+        .concat(['FINANCE_MANAGER', 'HR_MANAGER'].map(k => ({ key: k, name: FIN[k].name, title: FIN[k].title, email: FIN[k].email })))
+    };
+    if (!ROUTE.some(r => r.included)) throw new Error('اختر جهة واحدة على الأقل');
+    const bad = ROUTE.find(r => r.included && !/@sr\.edu\.sa$/i.test(r.email)) || ['FINANCE_MANAGER', 'HR_MANAGER'].map(k => FIN[k]).find(f => !/@sr\.edu\.sa$/i.test(f.email));
+    if (bad) throw new Error('أدخل البريد الجامعي @sr.edu.sa لموقّع: ' + bad.labelAr);
+    if ($('#empNowChk').checked && EMP_BOX) p.employeeSig = EMP_BOX.value();
+    busy(true, 'جارٍ إنشاء الطلب وإرسال روابط التوقيع…');
+    CUR = await api('createRequest', p);
+    busy(false);
+    toast('تم إنشاء الطلب ' + CUR.req.ReqID + ' وإرساله للتوقيع', 'ok');
+    resetNew(); if (EMP_BOX) { EMP_BOX.reset(); $('#empNow').classList.add('hidden'); }
+    renderReq(); show('req', true); loadList();
+  } catch (e) { busy(false); toast(e.message, 'err'); }
+}
+
+/* ================= Admin ================= */
+function setAccBadge(n) { $('#accBadge').textContent = n; $('#accBadge').classList.toggle('hidden', !n); }
+async function loadAdmin() {
+  try { ADM = await api('getAdminData'); } catch (e) { return toast(e.message, 'err'); }
+  if (has('users')) renderUsers();
+  if (has('settings')) renderSettings();
+}
+function renderUsers() {
+  $('#uRole').innerHTML = Object.keys(ADM.roleLabels).filter(r => r !== 'Member').map(r => '<option value="' + r + '">' + esc(ADM.roleLabels[r]) + '</option>').join('');
+  $('#uSave').onclick = async () => {
+    busy(true); try { ADM = await api('saveUser', { email: $('#uEmail').value.trim(), name: $('#uName').value.trim(), role: $('#uRole').value, department: $('#uDept').value.trim() }); renderUsers(); toast('تم الحفظ', 'ok'); ['#uEmail', '#uName', '#uDept'].forEach(s => $(s).value = ''); } catch (e) { toast(e.message, 'err'); } busy(false);
+  };
+  setAccBadge(ADM.requests.length);
+  $('#accReqs').innerHTML = ADM.requests.length ? '<table class="t"><tr><th>البريد</th><th>الملاحظة</th><th>التاريخ</th><th>الدور</th><th></th></tr>' + ADM.requests.map(r =>
+    '<tr><td class="en">' + esc(r.Email) + '</td><td>' + esc(r.Note) + '</td><td class="en">' + dt16(r.Timestamp) + '</td><td><select data-e="' + esc(r.Email) + '" style="width:auto">' +
+    ['HR', 'Viewer', 'Admin'].map(x => '<option value="' + x + '">' + esc(ADM.roleLabels[x]) + '</option>').join('') + '</select></td><td><button class="btn sm" data-ok="' + esc(r.Email) + '">اعتماد</button> <button class="btn red sm" data-no="' + esc(r.Email) + '">رفض</button></td></tr>').join('') + '</table>'
+    : '<div class="empty">لا توجد طلبات</div>';
+  $$('#accReqs [data-ok]').forEach(b => b.onclick = () => decide(b.dataset.ok, true, $('#accReqs select[data-e="' + b.dataset.ok + '"]').value));
+  $$('#accReqs [data-no]').forEach(b => b.onclick = () => decide(b.dataset.no, false));
+  $('#usrTbl').innerHTML = '<table class="t"><tr><th>البريد</th><th>الاسم</th><th>الدور</th><th>الإدارة</th><th>أُضيف</th><th></th></tr>' + ADM.users.map(u =>
+    '<tr><td class="en">' + esc(u.Email) + '</td><td>' + esc(u.Name) + '</td><td>' + esc(ADM.roleLabels[u.Role] || u.Role) + '</td><td>' + esc(u.Department) + '</td><td class="en">' + d10(u.AddedAt) +
+    '</td><td><button class="btn ghost sm" data-ed="' + esc(u.Email) + '"><i data-lucide="pencil"></i>تعديل</button> <button class="btn red sm" data-rm="' + esc(u.Email) + '"><i data-lucide="trash-2"></i>حذف</button></td></tr>').join('') + '</table>';
+  $$('#usrTbl [data-ed]').forEach(b => b.onclick = () => { const u = ADM.users.find(x => x.Email === b.dataset.ed); $('#uEmail').value = u.Email; $('#uName').value = u.Name; $('#uRole').value = u.Role; $('#uDept').value = u.Department || ''; window.scrollTo(0, 0); });
+  $$('#usrTbl [data-rm]').forEach(b => b.onclick = async () => { if (!confirm('حذف ' + b.dataset.rm + '؟')) return; busy(true); try { ADM = await api('removeUser', b.dataset.rm); renderUsers(); } catch (e) { toast(e.message, 'err'); } busy(false); });
+  icons();
+}
+async function decide(email, ok, role) { busy(true); try { ADM = await api('decideAccessRequest', email, ok, role); renderUsers(); toast(ok ? 'تم الاعتماد' : 'تم الرفض', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false); }
+function renderSettings() {
+  const D = B.directory;
+  $('#dirTbl').innerHTML = '<tr><th>الجهة</th><th>مشمولة افتراضياً</th><th>المرحلة (مختلط)</th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th><th>عبارات سريعة للملاحظات</th></tr>' + D.map((d, i) =>
+    '<tr data-i="' + i + '"><td class="lbl">' + esc(d.labelAr) + '<small class="en">' + esc(d.labelEn) + ' · ' + (d.phase === 'DEPT' ? 'جهة' : 'اعتماد نهائي') + '</small></td>' +
+    '<td>' + (d.phase === 'DEPT' ? '<input type="checkbox" data-f="included" ' + (d.included ? 'checked' : '') + ' style="width:auto">' : '—') + '</td>' +
+    '<td>' + (d.phase === 'DEPT' ? '<input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + d.seq + '">' : '<span class="en">' + d.seq + '</span>') + '</td>' +
+    (d.perRequest ? '<td colspan="3"><span class="hint">يُحدد في كل طلب</span></td>' :
+      '<td><input data-f="name" value="' + esc(d.name || '') + '"></td><td><input data-f="title" value="' + esc(d.title || '') + '"></td><td><input data-f="email" class="en" value="' + esc(d.email || '') + '" placeholder="name@sr.edu.sa"></td>') +
+    '<td><input data-f="quick" value="' + esc((d.quick || []).join(' | ')) + '"></td></tr>').join('');
+  $('#dirSave').onclick = async () => {
+    const rows = $$('#dirTbl tr[data-i]').map(tr => {
+      const d = D[+tr.dataset.i], g = f => { const el = $('[data-f=' + f + ']', tr); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : undefined; };
+      return { key: d.key, included: d.phase === 'DEPT' ? g('included') : true, seq: g('seq'), name: d.perRequest ? '' : g('name'), title: d.perRequest ? '' : g('title'), email: d.perRequest ? '' : g('email'), quick: String(g('quick') || '').split('|').map(x => x.trim()).filter(Boolean) };
+    });
+    busy(true, 'جارٍ حفظ الدليل…'); try { B.directory = await api('saveDirectory', rows); renderSettings(); if (has('create')) resetNew(); toast('تم حفظ دليل الموقّعين', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false);
+  };
+  $('#autoBox').innerHTML = '<div class="ackbox" style="margin-top:0">' + (ADM.reminders ? '✅ <b>التذكير اليومي مفعّل</b> — يُعاد إرسال رابط التوقيع يومياً 8:00 صباحاً لكل موقّع تأخر أكثر من ' + esc(B.settings.REMIND_AFTER_DAYS || '2') + ' يوم.'
+      : '⚠️ <b>التذكير اليومي غير مفعّل.</b> فعّله لإرسال تذكير تلقائي للموقّعين المتأخرين.') +
+    '</div><div class="row" style="margin-top:10px"><button class="btn sm" id="trg"><i data-lucide="bell-plus"></i>' + (ADM.reminders ? 'إعادة تفعيل التذكير' : 'تفعيل التذكير اليومي') + '</button></div>' +
+    '<div style="margin-top:14px;line-height:2.1">' + (B.sheetUrl ? '<a href="' + esc(B.sheetUrl) + '" target="_blank">📊 ملف البيانات (Google Sheet)</a><br>' : '') +
+    (B.folderUrl ? '<a href="' + esc(B.folderUrl) + '" target="_blank">📁 مجلد الطلبات في Google Drive</a>' : '') + '</div>';
+  $('#trg').onclick = async () => { busy(true); try { toast(await api('installTriggers'), 'ok'); ADM.reminders = true; renderSettings(); } catch (e) { toast(e.message, 'err'); } busy(false); };
+  $('#setTbl').innerHTML = '<table class="t"><tr><th>الإعداد</th><th>القيمة</th><th></th></tr>' + ADM.settings.map(s =>
+    '<tr><td><b class="en">' + esc(s.Key) + '</b><br><span class="hint">' + esc(s.Description) + '</span></td><td><input data-k="' + esc(s.Key) + '" value="' + esc(s.Value) + '"></td><td><button class="btn ghost sm" data-sv="' + esc(s.Key) + '">حفظ</button></td></tr>').join('') + '</table>';
+  $$('#setTbl [data-sv]').forEach(b => b.onclick = async () => {
+    busy(true); try { ADM = await api('saveSetting', b.dataset.sv, $('#setTbl input[data-k="' + b.dataset.sv + '"]').value.trim()); B.settings[b.dataset.sv] = $('#setTbl input[data-k="' + b.dataset.sv + '"]').value.trim(); toast('تم الحفظ', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false);
+  });
+  $('#logTbl').innerHTML = '<table class="t"><tr><th>البريد</th><th>التاريخ</th><th>الوقت</th><th>الإجراء</th></tr>' + ADM.accessLog.map(l =>
+    '<tr><td class="en">' + esc(l.Email) + '</td><td class="en">' + esc(l.Date) + '</td><td class="en">' + esc(l.Time) + '</td><td>' + esc(l.Action) + '</td></tr>').join('') + '</table>';
+  icons();
+}
+</script>
+</body>
+</html>

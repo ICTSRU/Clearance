@@ -1,0 +1,1274 @@
+/**
+ * منصة إخلاء الطرف — ICTD Employee Clearance Platform (HR03P)
+ * Sulaiman Al Rajhi University · ICTD · ITOC
+ * Back end: Google Apps Script + Google Sheet + Google Drive (one folder per request)
+ *
+ * Flow:  1) إدارة رأس المال البشري تُنشئ الطلب وتستكمل البيانات الأساسية
+ *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
+ *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
+ */
+const APP_VERSION = '1.0';
+
+const CONFIG = {
+  APP_TITLE: 'منصة إخلاء الطرف',
+  APP_TITLE_EN: 'Employee Clearance Platform',
+  SPREADSHEET_ID: '1c53P0jWiS0DgDyUodWAO2Eom7CqdFthrxQRk_0uThJE',
+  ROOT_FOLDER_ID: '1GhjP2LNgyYbQBTQuNnJGez6riJehlRw5',
+  REQ_FOLDER_ID: '1Z20ZrPhNHeerUMD4Vc0TERboK871Na7h',
+  DOMAIN: 'sr.edu.sa',
+  OWNER: 'm.elmahdy@sr.edu.sa',
+  SENDER_ALIAS: 'itoc@sr.edu.sa',
+  SENDER_NAME: 'ITOC — IT Operations Center',
+  SUPPORT_EMAIL: 'itoc@sr.edu.sa',
+  FORMS_HUB: 'https://ictsru.github.io/ITOC/#forms',
+  TZ: 'Asia/Riyadh',
+  LOGOS: {
+    sru: 'https://ictsru.github.io/DHO/assets/logos/logo-sru.png',
+    ictd: 'https://ictsru.github.io/DHO/assets/logos/logo-ictd.png',
+    itoc: 'https://ictsru.github.io/DHO/assets/logos/logo-itoc.png'
+  }
+};
+
+/** Official SRU department list — verbatim copy of sru-departments.json (assets/sru-departments.json). Do not retype names. */
+const SRU_DEPARTMENTS = {
+ "source": "القائمة المحدّثة المعتمدة من إدارة التحول الرقمي — أكتوبر 2026 (تحل محل نسخة التقرير السنوي 2024/2025)",
+ "groups": [
+  {
+   "label": "مكتب رئيس الجامعة",
+   "items": [
+    "مكتب رئيس الجامعة",
+    "وحدة التوعية الفكرية",
+    "مركز القيم والسلوك المهني",
+    "مكتب إدارة الاستراتيجية",
+    "إدارة التميز المؤسسي",
+    "إدارة الاتصال المؤسسي",
+    "إدارة المسؤولية المجتمعية",
+    "إدارة المراجعة الداخلية",
+    "مكتب الحوكمة وإدارة المخاطر والالتزام",
+    "إدارة الشؤون القانونية"
+   ]
+  },
+  {
+   "label": "الإدارة التنفيذية لتطوير الأعمال",
+   "items": [
+    "الإدارة التنفيذية لتطوير الأعمال",
+    "إدارة التدريب والاستشارات",
+    "مركز التدريب",
+    "مركز الاستشارات",
+    "إدارة الشراكات",
+    "إدارة تطوير المنتجات والخدمات",
+    "مركز الابتكار وريادة الأعمال"
+   ]
+  },
+  {
+   "label": "عمداء الكليات",
+   "items": [
+    "عمداء الكليات",
+    "كلية الطب",
+    "كلية التمريض",
+    "كلية الأعمال",
+    "كلية العلوم التطبيقية"
+   ]
+  },
+  {
+   "label": "نائب الرئيس للشؤون الأكاديمية",
+   "items": [
+    "نائب الرئيس للشؤون الأكاديمية",
+    "النائب المساعد لتجربة الطالب",
+    "مكتب القبول",
+    "سند",
+    "مكتب المنح والحلول المالية",
+    "مكتب التسجيل والإرشاد الأكاديمي",
+    "إدارة الحياة الجامعية",
+    "مكتب رعاية الخريجين",
+    "النائب المساعد للتميز الأكاديمي",
+    "مركز التعليم والتعلم",
+    "قسم المهارات والمعارف الأساسية",
+    "مركز التقييم والقياس",
+    "إدارة التجهيزات التعليمية",
+    "مكتب الاعتماد الأكاديمي",
+    "النائب المساعد للدراسات العليا والبحث العلمي",
+    "مكتب الدراسات العليا",
+    "مكتب البحث العلمي"
+   ],
+   "parents": {
+    "سند": "مكتب القبول"
+   }
+  },
+  {
+   "label": "المجلس العلمي",
+   "items": [
+    "المجلس العلمي"
+   ]
+  },
+  {
+   "label": "المشرفة على القسم النسائي",
+   "items": [
+    "المشرفة على القسم النسائي",
+    "شطر الطالبات"
+   ]
+  },
+  {
+   "label": "الإدارة التنفيذية للاتصالات وتقنية المعلومات",
+   "items": [
+    "الإدارة التنفيذية للاتصالات وتقنية المعلومات",
+    "إدارة الأمن السيبراني",
+    "إدارة التحول الرقمي",
+    "إدارة تقنية المعلومات",
+    "مكتب إدارة البيانات"
+   ]
+  },
+  {
+   "label": "الإدارة التنفيذية للخدمات المشتركة",
+   "items": [
+    "الإدارة التنفيذية للخدمات المشتركة",
+    "إدارة الشؤون المالية",
+    "إدارة رأس المال البشري",
+    "إدارة المرافق",
+    "الإدارة الهندسية",
+    "إدارة المشتريات",
+    "إدارة المستودعات"
+   ]
+  }
+ ]
+};
+function departmentsFlat_() {
+  const out = [];
+  SRU_DEPARTMENTS.groups.forEach(function (g) { g.items.forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); }); });
+  return out;
+}
+
+/** Sheet schema — must match the Google Sheet tabs (setup() repairs headers). */
+const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
+const DIRECTORY_SEED = [
+ [
+  "LINE_MANAGER",
+  "الرئيس المباشر",
+  "Line manager",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "تم استلام المهام والملفات|تم تسليم الأعمال للقائم بالأعمال",
+  "TRUE"
+ ],
+ [
+  "ACADEMIC",
+  "الإدارة الأكاديمية",
+  "Academic Dept",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "لا توجد التزامات أكاديمية|تم تسليم المقررات ونتائج الطلاب",
+  "TRUE"
+ ],
+ [
+  "FACILITIES",
+  "إدارة المرافق",
+  "Facility Dept",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "تم استلام المكتب والمفاتيح|تم استلام بطاقة الدخول|لا توجد عهد",
+  "FALSE"
+ ],
+ [
+  "IT",
+  "إدارة تقنية المعلومات",
+  "IT Dept",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "تم سحب الجهاز وملحقاته|تم إغلاق الحسابات الجامعية|لا توجد عهد تقنية",
+  "FALSE"
+ ],
+ [
+  "FINANCE",
+  "إدارة الشؤون المالية",
+  "Finance Dept",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "لا توجد مستحقات مالية|لا توجد سلف أو عهد مالية",
+  "FALSE"
+ ],
+ [
+  "HR",
+  "إدارة رأس المال البشري",
+  "HR Dept",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "تم استلام البطاقة الوظيفية|تم استكمال ملف الموظف",
+  "FALSE"
+ ],
+ [
+  "PROCUREMENT",
+  "إدارة المشتريات",
+  "Purchase Dept",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "لا توجد عهد أو طلبات شراء مفتوحة",
+  "FALSE"
+ ],
+ [
+  "LIBRARY",
+  "المكتبة",
+  "Library",
+  "DEPT",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "لا توجد كتب أو مواد مستعارة",
+  "FALSE"
+ ],
+ [
+  "EMPLOYEE",
+  "الموظف",
+  "Employee",
+  "FINAL",
+  "1",
+  "TRUE",
+  "",
+  "",
+  "",
+  "",
+  "TRUE"
+ ],
+ [
+  "FINANCE_MANAGER",
+  "المدير المالي",
+  "Finance Manager",
+  "FINAL",
+  "2",
+  "TRUE",
+  "",
+  "",
+  "",
+  "",
+  "FALSE"
+ ],
+ [
+  "HR_MANAGER",
+  "مدير الموارد البشرية",
+  "HR Manager",
+  "FINAL",
+  "3",
+  "TRUE",
+  "",
+  "",
+  "",
+  "",
+  "FALSE"
+ ]
+];
+const SETTINGS_SEED = [
+ [
+  "ACCESS_MODE",
+  "DOMAIN",
+  "DOMAIN = كل منسوبي الجامعة يدخلون بدور «منسوب» (طلباتهم وتواقيعهم فقط) · LIST = المضافون فقط"
+ ],
+ [
+  "REQ_PREFIX",
+  "CL",
+  "بادئة رقم الطلب (CL-2026-0001)"
+ ],
+ [
+  "DEFAULT_MODE",
+  "PARALLEL",
+  "مسار توقيع الجهات الافتراضي: PARALLEL متوازي · SEQUENTIAL متتالي · MIXED مختلط حسب رقم المرحلة"
+ ],
+ [
+  "REMIND_AFTER_DAYS",
+  "2",
+  "إرسال تذكير تلقائي للموقّع إذا بقي التوقيع معلقاً أكثر من هذا العدد من الأيام (0 = إيقاف)"
+ ],
+ [
+  "NOTIFY_EMPLOYEE",
+  "yes",
+  "إرسال نسخة PDF للموظف عند اكتمال إخلاء الطرف"
+ ],
+ [
+  "NOTIFY_ON_HOLD",
+  "yes",
+  "إشعار منشئ الطلب عند تعليق جهة للإخلاء بسبب مستحقات/ملاحظات"
+ ],
+ [
+  "SIG_DISPLAY",
+  "image",
+  "image = صورة التوقيع في النموذج · stamp = ختم «موقّع إلكترونياً»"
+ ],
+ [
+  "FORM_REF",
+  "HR03P",
+  "رمز النموذج"
+ ],
+ [
+  "FORM_EFFECTIVE",
+  "01-11-2022",
+  "تاريخ السريان"
+ ],
+ [
+  "FORM_REVISION",
+  "1",
+  "رقم التعديل"
+ ],
+ [
+  "FORM_REVIEW",
+  "بعد سنتين",
+  "استحقاق المراجعة"
+ ],
+ [
+  "FORM_SCOPE",
+  "جميع موظفي جامعة سليمان الراجحي والجهات ذات العلاقة",
+  "يتم التطبيق على"
+ ]
+];
+
+const REQ_STATUS_AR = {
+  IN_DEPTS: 'بانتظار توقيعات الجهات', IN_FINAL: 'بانتظار الاعتماد النهائي',
+  COMPLETED: 'مكتمل — تم إخلاء الطرف', CANCELLED: 'ملغى'
+};
+const STEP_STATUS_AR = {
+  WAITING: 'في الانتظار', PENDING: 'بانتظار التوقيع', HOLD: 'معلّق — توجد ملاحظات/مستحقات',
+  SIGNED: 'تم التوقيع', NA: 'لا ينطبق'
+};
+const MODE_AR = { PARALLEL: 'متوازٍ — جميع الجهات معاً', SEQUENTIAL: 'متتالٍ — جهة بعد جهة', MIXED: 'مختلط — حسب رقم المرحلة' };
+const METHOD_AR = { DRAW: 'توقيع مرسوم', UPLOAD: 'صورة توقيع', SAVED: 'توقيع محفوظ', IN_PERSON: 'توقيع حضوري لدى رأس المال البشري' };
+const REASONS = ['استقالة', 'انتهاء عقد العمل', 'إنهاء عقد العمل', 'تقاعد', 'نقل خارج الجامعة', 'أخرى'];
+
+/* ============================ Web entry ============================ */
+function autoMigrate_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SCHEMA_VERSION') === APP_VERSION) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return;
+  try {
+    if (props.getProperty('SCHEMA_VERSION') !== APP_VERSION) { setup(); props.setProperty('SCHEMA_VERSION', APP_VERSION); }
+  } catch (err) { console.error('autoMigrate', err); } finally { lock.releaseLock(); }
+}
+
+function doGet(e) {
+  autoMigrate_();
+  const p = (e && e.parameter) || {};
+  const email = currentEmail_();
+  if (!email || !isDomain_(email)) return page_('Denied', { reason: 'domain', email: email || '' }, 'غير مصرح');
+  logAccess_(email, p.sign ? 'sign-link' : (p.req ? 'open-request' : 'app'));
+  if (p.sign) return page_('Sign', { token: String(p.sign), email: email, name: nameOf_(email) }, 'توقيع إخلاء طرف');
+  if (p.page === 'mysig') return page_('MySig', { email: email, name: nameOf_(email) }, 'توقيعي');
+  const role = roleOf_(email);
+  if (!role) return page_('Denied', { reason: 'list', email: email }, 'طلب صلاحية');
+  return page_('Index', { email: email, role: role, name: nameOf_(email), openReq: String(p.req || '') }, CONFIG.APP_TITLE);
+}
+
+function page_(file, data, title) {
+  const t = HtmlService.createTemplateFromFile(file);
+  const boot = Object.assign({ version: APP_VERSION, config: publicConfig_() }, data);
+  t.boot = JSON.stringify(boot).replace(/</g, '\\u003c');
+  return t.evaluate()
+    .setTitle(title + ' · ITOC')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+function getAppUrl() { return ScriptApp.getService().getUrl(); }
+function include(f) { return HtmlService.createHtmlOutputFromFile(f).getContent(); }
+function publicConfig_() {
+  return {
+    appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
+    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: CONFIG.LOGOS
+  };
+}
+
+/* ============================ Setup ============================ */
+/** Run once from the editor (then runs automatically after each new version): sheets, directory, settings, owner. */
+function setup() {
+  const s = ss_();
+  Object.keys(HEAD).forEach(function (n) {
+    const sh = sh_(n);
+    sh.getRange(1, 1, 1, HEAD[n].length).setValues([HEAD[n]])
+      .setFontWeight('bold').setBackground('#501e8c').setFontColor('#ffffff');
+    sh.getRange(1, 1, sh.getMaxRows(), HEAD[n].length).setNumberFormat('@');
+    sh.setFrozenRows(1);
+    try { sh.setRightToLeft(true); } catch (e) { }
+  });
+  s.getSheets().forEach(function (sh) {
+    if (!HEAD[sh.getName()] && sh.getLastRow() <= 1 && s.getSheets().length > 1) s.deleteSheet(sh);
+  });
+  if (!readAll_('Users').some(function (u) { return lc_(u.Email) === CONFIG.OWNER; })) {
+    append_('Users', { Email: CONFIG.OWNER, Name: 'Mohamed ElMahdy', Role: 'Admin', Active: 'TRUE', AddedAt: nowIso_(), UpdatedBy: 'setup' });
+  }
+  const haveKeys = readAll_('Directory').map(function (r) { return r.Key; });
+  DIRECTORY_SEED.forEach(function (r) {
+    if (haveKeys.indexOf(r[0]) > -1) return;
+    const o = {}; HEAD.Directory.forEach(function (k, i) { o[k] = r[i]; });
+    append_('Directory', o);
+  });
+  const have = readAll_('Settings').map(function (r) { return r.Key; });
+  SETTINGS_SEED.forEach(function (d) { if (have.indexOf(d[0]) < 0) append_('Settings', { Key: d[0], Value: d[1], Description: d[2] }); });
+  _settings = null;
+  savedFolder_();
+  return 'Setup complete · v' + APP_VERSION;
+}
+
+/** Installs the daily reminder trigger (run once from the editor, or from Settings). */
+function installTriggers() {
+  if (currentEmail_() && currentEmail_() !== CONFIG.OWNER) needPerm_('settings');
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sendReminders') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('sendReminders').timeBased().everyDays(1).atHour(8).inTimezone(CONFIG.TZ).create();
+  return 'تم تفعيل التذكير اليومي (8:00 صباحاً)';
+}
+function triggerInstalled_() {
+  try { return ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'sendReminders'; }); } catch (e) { return false; }
+}
+
+/* ============================ Auth ============================ */
+function currentEmail_() { return lc_(Session.getActiveUser().getEmail()); }
+function isDomain_(e) { return /@/.test(e) && e.split('@')[1] === CONFIG.DOMAIN; }
+function lc_(s) { return String(s || '').trim().toLowerCase(); }
+function isActive_(u) { return !(u.Active === false || String(u.Active).toUpperCase() === 'FALSE'); }
+
+const PERMS = {
+  view: 'استعراض جميع الطلبات ولوحة المتابعة',
+  create: 'إنشاء طلبات إخلاء الطرف (رأس المال البشري)',
+  manage: 'متابعة الطلبات: إعادة الإرسال، تغيير الموقّع، الإلغاء، التوقيع الحضوري للموظف',
+  users: 'إدارة المستخدمين وطلبات الوصول',
+  settings: 'الإعدادات ودليل الموقّعين وسجل الدخول',
+  own: 'استعراض الطلبات المطلوب توقيعه عليها والتوقيع'
+};
+const ROLE_PERMS = {
+  Admin: ['view', 'create', 'manage', 'users', 'settings'],
+  HR: ['view', 'create', 'manage'],
+  Viewer: ['view'],
+  Member: ['own']
+};
+const ROLE_LABELS = { Admin: 'مسؤول (Admin)', HR: 'رأس المال البشري (HR)', Viewer: 'مشاهد (Viewer)', Member: 'منسوب / موقّع (Member)' };
+
+function domainRole_() { return setting_('ACCESS_MODE') === 'LIST' ? '' : 'Member'; }
+function userRec_(email) { return readAll_('Users').find(function (x) { return lc_(x.Email) === email; }); }
+function roleOf_(email) {
+  if (email === CONFIG.OWNER) return 'Admin';
+  const u = userRec_(email);
+  if (u) return isActive_(u) ? (ROLE_PERMS[u.Role] ? u.Role : 'Viewer') : null;
+  return domainRole_() || null;
+}
+function permsOf_(email) { const r = roleOf_(email); return r ? ROLE_PERMS[r].slice() : []; }
+function nameOf_(email) { const u = userRec_(email); return (u && u.Name) || String(email).split('@')[0]; }
+function needPerm_(perm) {
+  const e = currentEmail_();
+  if (!e || !isDomain_(e)) throw new Error('غير مصرح: يلزم الدخول بحساب @' + CONFIG.DOMAIN);
+  const perms = permsOf_(e), list = [].concat(perm);
+  if (!list.some(function (p) { return perms.indexOf(p) > -1; })) throw new Error('لا تملك صلاحية: ' + list.map(function (p) { return PERMS[p] || p; }).join(' / '));
+  return { email: e, role: roleOf_(e), name: nameOf_(e), perms: perms };
+}
+function anyDomainUser_() {
+  const e = currentEmail_();
+  if (!e || !isDomain_(e)) throw new Error('غير مصرح: يلزم الدخول بحساب @' + CONFIG.DOMAIN);
+  return { email: e, role: roleOf_(e), name: nameOf_(e), perms: permsOf_(e) };
+}
+
+function logAccess_(email, action) {
+  try {
+    const d = new Date();
+    append_('AccessLog', { Timestamp: nowIso_(), Email: email, Date: Utilities.formatDate(d, CONFIG.TZ, 'yyyy-MM-dd'), Time: Utilities.formatDate(d, CONFIG.TZ, 'HH:mm:ss'), Action: action });
+  } catch (e) { }
+}
+function audit_(id, action, by, details) {
+  try { append_('AuditLog', { Timestamp: nowIso_(), ReqID: id, Action: action, By: by, Details: details || '' }); } catch (e) { }
+}
+
+function requestAccess(note) {
+  const e = currentEmail_();
+  if (!e || !isDomain_(e)) throw new Error('غير مصرح');
+  const pend = readAll_('AccessRequests').find(function (r) { return lc_(r.Email) === e && r.Status === 'PENDING'; });
+  if (pend) update_('AccessRequests', pend._row, { Note: note || pend.Note, Timestamp: nowIso_() });
+  else append_('AccessRequests', { Timestamp: nowIso_(), Email: e, Note: note || '', Status: 'PENDING' });
+  const admins = [CONFIG.OWNER].concat(readAll_('Users').filter(function (u) { return isActive_(u) && u.Role === 'Admin'; }).map(function (u) { return lc_(u.Email); }))
+    .filter(function (x, i, a) { return a.indexOf(x) === i; });
+  sendMail_(admins.join(','), 'طلب صلاحية — ' + CONFIG.APP_TITLE,
+    mailWrap_('طلب صلاحية دخول', '<p>يطلب المستخدم <b>' + esc_(e) + '</b> صلاحية الدخول إلى منصة إخلاء الطرف.</p>' +
+      (note ? '<p>ملاحظة: ' + esc_(note) + '</p>' : '') + '<p><a href="' + getAppUrl() + '">فتح المنصة</a> ← تبويب «المستخدمون والصلاحيات».</p>'));
+  logAccess_(e, 'access-request');
+  return true;
+}
+
+/* ============================ Sheet helpers ============================ */
+let _ss = null, _settings = null;
+function ss_() { return _ss || (_ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID)); }
+function sh_(name) {
+  const s = ss_();
+  let sh = s.getSheetByName(name);
+  if (!sh) {
+    sh = s.insertSheet(name);
+    sh.getRange(1, 1, 1, HEAD[name].length).setValues([HEAD[name]]).setFontWeight('bold').setBackground('#501e8c').setFontColor('#ffffff');
+    sh.getRange(1, 1, sh.getMaxRows(), HEAD[name].length).setNumberFormat('@');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function readAll_(name) {
+  const sh = sh_(name), last = sh.getLastRow();
+  if (last < 2) return [];
+  const h = HEAD[name], v = sh.getRange(2, 1, last - 1, h.length).getValues(), out = [];
+  v.forEach(function (r, i) {
+    if (r.join('') === '') return;
+    const o = { _row: i + 2 };
+    h.forEach(function (k, j) { o[k] = norm_(r[j]); });
+    out.push(o);
+  });
+  return out;
+}
+function norm_(x) {
+  if (x instanceof Date) return Utilities.formatDate(x, CONFIG.TZ, "yyyy-MM-dd'T'HH:mm:ss");
+  return x === null || x === undefined ? '' : x;
+}
+function append_(name, obj) {
+  const sh = sh_(name);
+  sh.appendRow(HEAD[name].map(function (k) { return obj[k] === undefined || obj[k] === null ? '' : String(obj[k]); }));
+  return sh.getLastRow();
+}
+function update_(name, row, obj) {
+  const sh = sh_(name), h = HEAD[name], r = sh.getRange(row, 1, 1, h.length);
+  const v = r.getValues()[0].map(norm_);
+  Object.keys(obj).forEach(function (k) { const i = h.indexOf(k); if (i > -1) v[i] = obj[k] === null ? '' : String(obj[k]); });
+  r.setValues([v]);
+}
+function strip_(o) { const c = Object.assign({}, o); delete c._row; delete c.Token; return c; }
+function setting_(k) {
+  if (!_settings) { _settings = {}; readAll_('Settings').forEach(function (r) { _settings[r.Key] = String(r.Value); }); }
+  return _settings[k];
+}
+function settingsObj_() { setting_('x'); return Object.assign({}, _settings); }
+function nowIso_() { return Utilities.formatDate(new Date(), CONFIG.TZ, "yyyy-MM-dd'T'HH:mm:ss"); }
+function esc_(s) {
+  return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+}
+function fmtDT_(s) { s = String(s || ''); return s ? s.replace('T', ' ').slice(0, 16) : ''; }
+function d10_(s) { return String(s || '').slice(0, 10); }
+function hijri_(iso) {
+  try {
+    if (!iso) return '';
+    const d = new Date(String(iso).slice(0, 10) + 'T12:00:00');
+    return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+  } catch (e) { return ''; }
+}
+
+/* ============================ Directory (default signers) ============================ */
+function directory_() {
+  return readAll_('Directory').map(function (d) {
+    return {
+      key: d.Key, labelAr: d.LabelAr, labelEn: d.LabelEn, phase: d.Phase, seq: Number(d.Seq) || 1,
+      included: String(d.Included).toUpperCase() !== 'FALSE', name: d.SignerName, title: d.SignerTitle, email: lc_(d.SignerEmail),
+      quick: String(d.QuickRemarks || '').split('|').map(function (x) { return x.trim(); }).filter(String),
+      perRequest: String(d.PerRequest).toUpperCase() === 'TRUE', _row: d._row
+    };
+  }).sort(function (a, b) {
+    if (a.phase !== b.phase) return a.phase === 'DEPT' ? -1 : 1;
+    return DIRECTORY_SEED.map(function (x) { return x[0]; }).indexOf(a.key) - DIRECTORY_SEED.map(function (x) { return x[0]; }).indexOf(b.key);
+  });
+}
+
+function saveDirectory(rows) {
+  const me = needPerm_('settings');
+  const cur = directory_();
+  (rows || []).forEach(function (r) {
+    const d = cur.find(function (x) { return x.key === r.key; });
+    if (!d) return;
+    const email = lc_(r.email);
+    if (email && !isDomain_(email)) throw new Error('البريد يجب أن يكون @' + CONFIG.DOMAIN + ': ' + d.labelAr);
+    update_('Directory', d._row, {
+      SignerName: r.name || '', SignerTitle: r.title || '', SignerEmail: email, Included: r.included === false ? 'FALSE' : 'TRUE',
+      Seq: d.phase === 'FINAL' ? d.seq : (Number(r.seq) || 1), QuickRemarks: (r.quick || []).join('|'), LabelAr: r.labelAr || d.labelAr
+    });
+  });
+  audit_('—', 'DIRECTORY_UPDATED', me.email, rows.length + ' rows');
+  return directory_().map(function (d) { delete d._row; return d; });
+}
+
+/* ============================ Bootstrap & reads ============================ */
+function getBootstrap() {
+  const me = anyDomainUser_();
+  if (!me.perms.length) throw new Error('لا تملك صلاحية الدخول');
+  return {
+    me: me, perms: me.perms, permLabels: PERMS, roleLabels: ROLE_LABELS,
+    directory: directory_().map(function (d) { delete d._row; return d; }),
+    settings: settingsObj_(), deptGroups: SRU_DEPARTMENTS.groups, reasons: REASONS,
+    saved: savedSigDataUrl_(me.email), url: getAppUrl(), version: APP_VERSION,
+    sheetUrl: me.perms.indexOf('settings') > -1 ? ss_().getUrl() : '',
+    folderUrl: me.perms.indexOf('view') > -1 ? DriveApp.getFolderById(CONFIG.REQ_FOLDER_ID).getUrl() : '',
+    reminders: me.perms.indexOf('settings') > -1 ? triggerInstalled_() : null
+  };
+}
+
+function involves_(r, email, steps) {
+  return lc_(r.EmpEmail) === email || lc_(r.CreatedBy) === email ||
+    steps.some(function (s) { return s.ReqID === r.ReqID && lc_(s.SignerEmail) === email && s.Status !== 'NA'; });
+}
+function lightStep_(s) {
+  return {
+    StepID: s.StepID, ReqID: s.ReqID, Phase: s.Phase, Key: s.Key, LabelAr: s.LabelAr, LabelEn: s.LabelEn, Seq: s.Seq,
+    SignerName: s.SignerName, SignerTitle: s.SignerTitle, SignerEmail: s.SignerEmail, Status: s.Status, Decision: s.Decision,
+    Remarks: s.Remarks, RequestedAt: s.RequestedAt, SignedAt: s.SignedAt, Method: s.Method, SignedByAccount: s.SignedByAccount
+  };
+}
+function listRequests() {
+  const me = anyDomainUser_();
+  const steps = readAll_('Steps');
+  let reqs = readAll_('Requests');
+  const all = me.perms.indexOf('view') > -1;
+  if (!all) reqs = reqs.filter(function (r) { return involves_(r, me.email, steps); });
+  const ids = {}; reqs.forEach(function (r) { ids[r.ReqID] = true; });
+  return { scope: all ? 'all' : 'own', reqs: reqs.map(strip_).reverse(), steps: steps.filter(function (s) { return ids[s.ReqID]; }).map(lightStep_) };
+}
+
+function req_(id) {
+  const r = readAll_('Requests').find(function (x) { return x.ReqID === id; });
+  if (!r) throw new Error('الطلب غير موجود: ' + id);
+  return r;
+}
+function stepsOf_(id) {
+  return readAll_('Steps').filter(function (s) { return s.ReqID === id; }).sort(function (a, b) {
+    if (a.Phase !== b.Phase) return a.Phase === 'DEPT' ? -1 : 1;
+    return (Number(a.Seq) || 1) - (Number(b.Seq) || 1) || a._row - b._row;
+  });
+}
+function full_(id, withImages) {
+  const r = req_(id), steps = stepsOf_(id);
+  if (withImages) steps.forEach(function (s) {
+    if (s.FileId && s.Status === 'SIGNED') { try { s.dataUrl = 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(s.FileId).getBlob().getBytes()); } catch (e) { } }
+  });
+  return { r: r, steps: steps };
+}
+
+/** One request with pipeline, steps and the HR03P document preview. */
+function getRequest(id) {
+  const me = anyDomainUser_();
+  const f = full_(id, true);
+  if (me.perms.indexOf('view') < 0 && !involves_(f.r, me.email, f.steps)) throw new Error('لا تملك صلاحية عرض هذا الطلب');
+  const mine = f.steps.filter(function (s) { return lc_(s.SignerEmail) === me.email && (s.Status === 'PENDING' || s.Status === 'HOLD'); }).map(lightStep_);
+  return {
+    req: strip_(f.r), steps: f.steps.map(lightStep_), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f, false),
+    mine: mine, quick: quickMap_(), canManage: me.perms.indexOf('manage') > -1
+  };
+}
+function quickMap_() { const m = {}; directory_().forEach(function (d) { m[d.key] = d.quick; }); return m; }
+
+/* ============================ Pipeline (المسار والخطوات التالية) ============================ */
+function pipeline_(r, steps) {
+  const live = steps.filter(function (s) { return s.Status !== 'NA'; });
+  const dept = live.filter(function (s) { return s.Phase === 'DEPT'; });
+  const fin = live.filter(function (s) { return s.Phase === 'FINAL'; });
+  const signed = function (l) { return l.filter(function (s) { return s.Status === 'SIGNED'; }).length; };
+  const cancelled = r.Status === 'CANCELLED';
+  const stages = [{ key: 'HR', label: 'البيانات الأساسية', sub: 'رأس المال البشري', state: 'done', who: r.CreatedBy, at: r.CreatedAt }];
+  const deptDone = dept.length && signed(dept) === dept.length;
+  stages.push({
+    key: 'DEPTS', label: 'توقيعات الجهات', sub: (MODE_AR[r.Mode] || '').split(' — ')[0] + ' · ' + signed(dept) + '/' + dept.length,
+    state: deptDone ? 'done' : (r.Status === 'IN_DEPTS' ? (dept.some(function (s) { return s.Status === 'HOLD'; }) ? 'hold' : 'active') : 'todo')
+  });
+  fin.forEach(function (s) {
+    stages.push({
+      key: s.Key, label: s.LabelAr, sub: s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : ''),
+      state: s.Status === 'SIGNED' ? 'done' : (s.Status === 'PENDING' ? 'active' : (s.Status === 'HOLD' ? 'hold' : 'todo')), at: s.SignedAt
+    });
+  });
+  stages.push({ key: 'DONE', label: 'مكتمل', sub: r.CompletedAt ? fmtDT_(r.CompletedAt) : 'إصدار النموذج PDF', state: r.Status === 'COMPLETED' ? 'done' : 'todo' });
+  if (cancelled) stages.forEach(function (s) { if (s.state !== 'done') s.state = 'cancel'; });
+
+  // current + next
+  const pend = live.filter(function (s) { return s.Status === 'PENDING' || s.Status === 'HOLD'; });
+  const current = pend.map(function (s) { return { label: s.LabelAr, who: s.SignerName || s.SignerEmail || '', status: s.Status }; });
+  const next = [];
+  if (r.Status === 'IN_DEPTS') {
+    const waitSeqs = dept.filter(function (s) { return s.Status === 'WAITING'; }).map(function (s) { return Number(s.Seq) || 1; })
+      .filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+    waitSeqs.forEach(function (q) {
+      next.push({ label: 'المرحلة ' + q + ': ' + dept.filter(function (s) { return s.Status === 'WAITING' && (Number(s.Seq) || 1) === q; }).map(function (s) { return s.LabelAr; }).join('، ') });
+    });
+  }
+  if (r.Status === 'IN_DEPTS' || r.Status === 'IN_FINAL') {
+    fin.filter(function (s) { return s.Status === 'WAITING'; }).forEach(function (s) { next.push({ label: s.LabelAr + (s.SignerName ? ' — ' + s.SignerName : '') }); });
+    next.push({ label: 'اكتمال إخلاء الطرف وإصدار النموذج PDF وإرساله' });
+  }
+  // dept groups for the diagram
+  const seqs = dept.map(function (s) { return Number(s.Seq) || 1; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+  const groups = seqs.map(function (q) {
+    return { seq: q, items: dept.filter(function (s) { return (Number(s.Seq) || 1) === q; }).map(function (s) { return { label: s.LabelAr, status: s.Status, who: s.SignerName, at: s.SignedAt }; }) };
+  });
+  return { stages: stages, current: current, next: next, groups: groups, mode: r.Mode, status: r.Status, signed: signed(live), total: live.length };
+}
+
+/* ============================ Create request (HR) ============================ */
+function nextId_() {
+  const prefix = setting_('REQ_PREFIX') || 'CL';
+  const year = Utilities.formatDate(new Date(), CONFIG.TZ, 'yyyy');
+  const re = new RegExp('^' + prefix + '-' + year + '-(\\d+)$');
+  let max = 0;
+  readAll_('Requests').forEach(function (t) { const m = String(t.ReqID).match(re); if (m) max = Math.max(max, Number(m[1])); });
+  return prefix + '-' + year + '-' + ('000' + (max + 1)).slice(-4);
+}
+
+/**
+ * p = { emp:{name,empNo,email,mobile,jobTitle,dept,section,joiningDate}, lastWorkDay, clearanceStartDate, reason, reasonDetails,
+ *       acting:{name,email}, notes, mode:'PARALLEL'|'SEQUENTIAL'|'MIXED',
+ *       steps:[{key, included, seq, name, title, email}], employeeSig:{method,dataUrl}? }
+ */
+function createRequest(p) {
+  const me = needPerm_('create');
+  p = p || {};
+  const e = p.emp || {};
+  if (!e.name) throw new Error('اسم الموظف مطلوب');
+  if (!e.empNo) throw new Error('الرقم الوظيفي مطلوب');
+  if (!e.dept) throw new Error('الإدارة مطلوبة');
+  if (!e.jobTitle) throw new Error('الوظيفة مطلوبة');
+  if (!p.lastWorkDay) throw new Error('تاريخ آخر يوم عمل مطلوب');
+  if (!p.clearanceStartDate) throw new Error('تاريخ البدء بإخلاء الطرف مطلوب');
+  if (!p.reason) throw new Error('سبب ترك العمل مطلوب');
+  if (p.reason === 'أخرى' && !p.reasonDetails) throw new Error('وضّح سبب ترك العمل');
+  if (e.email && !/@/.test(e.email)) throw new Error('بريد الموظف غير صحيح');
+  const mode = ['PARALLEL', 'SEQUENTIAL', 'MIXED'].indexOf(p.mode) > -1 ? p.mode : 'PARALLEL';
+  const dir = directory_();
+  const given = {}; (p.steps || []).forEach(function (s) { given[s.key] = s; });
+  const rows = [];
+  let order = 0;
+  // department steps keep the order the HR officer arranged them in
+  const deptOrder = (p.steps || []).filter(function (s) { return dir.some(function (d) { return d.key === s.key && d.phase === 'DEPT'; }); }).map(function (s) { return s.key; });
+  dir.filter(function (d) { return d.phase === 'DEPT' && deptOrder.indexOf(d.key) < 0; }).forEach(function (d) { deptOrder.push(d.key); });
+  deptOrder.forEach(function (k) {
+    const d = dir.find(function (x) { return x.key === k; }), g = given[k] || {};
+    const inc = g.included === undefined ? d.included : !!g.included;
+    let seq = 1;
+    if (inc) { order++; seq = mode === 'PARALLEL' ? 1 : (mode === 'SEQUENTIAL' ? order : Math.max(1, Number(g.seq) || 1)); }
+    rows.push({ d: d, inc: inc, seq: seq, name: g.name !== undefined ? g.name : d.name, title: g.title !== undefined ? g.title : d.title, email: lc_(g.email !== undefined ? g.email : d.email) });
+  });
+  dir.filter(function (d) { return d.phase === 'FINAL'; }).forEach(function (d) {
+    const g = given[d.key] || {};
+    const inc = d.key === 'EMPLOYEE' ? (g.included === undefined ? d.included : !!g.included) : true;
+    rows.push({
+      d: d, inc: inc, seq: d.seq, name: d.key === 'EMPLOYEE' ? e.name : (g.name !== undefined ? g.name : d.name),
+      title: d.key === 'EMPLOYEE' ? e.jobTitle : (g.title !== undefined ? g.title : d.title),
+      email: lc_(d.key === 'EMPLOYEE' ? e.email : (g.email !== undefined ? g.email : d.email))
+    });
+  });
+  if (!rows.some(function (x) { return x.d.phase === 'DEPT' && x.inc; })) throw new Error('اختر جهة واحدة على الأقل للتوقيع');
+  rows.forEach(function (x) {
+    if (!x.inc || x.d.key === 'EMPLOYEE') return;
+    if (!x.email) throw new Error('حدد البريد الجامعي لموقّع: ' + x.d.labelAr);
+    if (!isDomain_(x.email)) throw new Error('بريد الموقّع يجب أن يكون @' + CONFIG.DOMAIN + ': ' + x.d.labelAr);
+  });
+  if (p.employeeSig && p.employeeSig.method) checkSigVal_(p.employeeSig, 'توقيع الموظف');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let id;
+  try {
+    id = nextId_();
+    const now = nowIso_();
+    const folder = DriveApp.getFolderById(CONFIG.REQ_FOLDER_ID).createFolder(id + ' — ' + e.name);
+    append_('Requests', {
+      ReqID: id, CreatedAt: now, CreatedBy: me.email, Status: 'IN_DEPTS', Mode: mode,
+      EmpName: e.name, EmpNo: e.empNo, EmpEmail: lc_(e.email), EmpMobile: e.mobile, JobTitle: e.jobTitle, Dept: e.dept, Section: e.section,
+      JoiningDate: e.joiningDate, LastWorkDay: p.lastWorkDay, ClearanceStartDate: p.clearanceStartDate, Reason: p.reason, ReasonDetails: p.reasonDetails,
+      ActingEmployee: (p.acting || {}).name, ActingEmail: lc_((p.acting || {}).email), HRNotes: p.notes,
+      FolderId: folder.getId(), FolderUrl: folder.getUrl(), UpdatedAt: now, AppVersion: APP_VERSION, FormRef: setting_('FORM_REF') || 'HR03P'
+    });
+    rows.forEach(function (x) {
+      append_('Steps', {
+        StepID: Utilities.getUuid().slice(0, 8), ReqID: id, Phase: x.d.phase, Key: x.d.key, LabelAr: x.d.labelAr, LabelEn: x.d.labelEn,
+        Seq: x.seq, SignerName: x.name, SignerTitle: x.title, SignerEmail: x.email, Status: x.inc ? 'WAITING' : 'NA', UpdatedAt: now
+      });
+    });
+    audit_(id, 'CREATED', me.email, MODE_AR[mode]);
+    // optional: employee signs in person at HR while the request is created
+    if (p.employeeSig && p.employeeSig.method) {
+      const st = stepsOf_(id).find(function (s) { return s.Key === 'EMPLOYEE' && s.Status !== 'NA'; });
+      if (st) {
+        applySignature_(st, sigBlob_(p.employeeSig, me.email), p.employeeSig.method === 'saved' ? 'SAVED' : 'IN_PERSON', me.email, folder);
+        update_('Steps', st._row, { Decision: 'ACK', Remarks: 'إقرار الموظف — وُقّع حضورياً لدى رأس المال البشري' });
+        audit_(id, 'EMPLOYEE_SIGNED_IN_PERSON', me.email, '');
+      }
+    }
+    advance_(id);
+  } finally { lock.releaseLock(); }
+  return getRequest(id);
+}
+
+/* ============================ Workflow engine ============================ */
+/** Activates the next group of signers, closes phases, completes the request. Safe to call any time. */
+function advance_(id) {
+  const r = req_(id);
+  if (r.Status === 'COMPLETED' || r.Status === 'CANCELLED') return r.Status;
+  const steps = stepsOf_(id);
+  const live = steps.filter(function (s) { return s.Status !== 'NA'; });
+  const notify = [];
+  const activate = function (list) {
+    const open = list.filter(function (s) { return s.Status !== 'SIGNED'; });
+    if (!open.length) return false;
+    const minSeq = Math.min.apply(null, open.map(function (s) { return Number(s.Seq) || 1; }));
+    open.filter(function (s) { return (Number(s.Seq) || 1) === minSeq && s.Status === 'WAITING'; }).forEach(function (s) {
+      s.Status = 'PENDING'; s.Token = Utilities.getUuid(); s.RequestedAt = nowIso_();
+      update_('Steps', s._row, { Status: 'PENDING', Token: s.Token, RequestedAt: s.RequestedAt, UpdatedAt: s.RequestedAt });
+      notify.push(s);
+    });
+    return true;
+  };
+  let status;
+  if (activate(live.filter(function (s) { return s.Phase === 'DEPT'; }))) status = 'IN_DEPTS';
+  else if (activate(live.filter(function (s) { return s.Phase === 'FINAL'; }))) status = 'IN_FINAL';
+  else status = 'COMPLETED';
+  const pend = live.filter(function (s) { return s.Status === 'PENDING' || s.Status === 'HOLD'; });
+  const now = nowIso_();
+  update_('Requests', r._row, {
+    Status: status, StepsTotal: live.length, StepsSigned: live.filter(function (s) { return s.Status === 'SIGNED'; }).length,
+    CurrentStepLabel: status === 'COMPLETED' ? 'مكتمل' : pend.map(function (s) { return s.LabelAr; }).join('، '), UpdatedAt: now
+  });
+  if (status !== r.Status) audit_(id, 'STATUS', 'system', (REQ_STATUS_AR[r.Status] || r.Status) + ' → ' + REQ_STATUS_AR[status]);
+  const fresh = req_(id);
+  notify.forEach(function (s) { sendSignRequest_(s, fresh); });
+  if (status === 'COMPLETED') finalize_(id);
+  return status;
+}
+
+function finalize_(id) {
+  const r = req_(id), now = nowIso_();
+  update_('Requests', r._row, { CompletedAt: now, UpdatedAt: now });
+  const file = makePdf_(id);
+  update_('Requests', r._row, { PdfUrl: file.getUrl() });
+  writeJson_(id);
+  audit_(id, 'COMPLETED', 'system', file.getUrl());
+  const fr = req_(id);
+  const to = [fr.CreatedBy].concat(stepsOf_(id).filter(function (s) { return s.Phase === 'FINAL' && s.Key !== 'EMPLOYEE'; }).map(function (s) { return s.SignerEmail; }));
+  if ((setting_('NOTIFY_EMPLOYEE') || 'yes') === 'yes' && fr.EmpEmail) to.push(fr.EmpEmail);
+  const list = to.map(lc_).filter(function (x, i, a) { return x && a.indexOf(x) === i && /@/.test(x); });
+  if (!list.length) return;
+  sendMail_(list.join(','), 'اكتمال إخلاء الطرف — ' + fr.EmpName + ' · ' + id,
+    mailWrap_('اكتمل إخلاء الطرف', '<p>اكتملت جميع التوقيعات والاعتمادات على نموذج إخلاء الطرف <b>' + esc_(id) + '</b> للموظف <b>' + esc_(fr.EmpName) +
+      '</b> (' + esc_(fr.EmpNo) + ') — ' + esc_(fr.Dept) + '.</p><p>مرفق نسخة PDF من النموذج المعتمد.</p><p><a href="' + getAppUrl() + '?req=' + encodeURIComponent(id) + '">عرض الطلب في المنصة</a></p>'),
+    [file.getBlob()]);
+}
+
+/* ============================ Signing ============================ */
+function checkSigVal_(v, label) {
+  if (!v || !v.method) throw new Error('التوقيع مطلوب: ' + label);
+  if (v.method === 'draw' && !/^data:image\/png;base64,/.test(v.dataUrl || '')) throw new Error('التوقيع مطلوب: ' + label);
+}
+function sigBlob_(v, email) {
+  if (v.method === 'saved') {
+    const fid = savedSigFileId_(email);
+    if (!fid) throw new Error('لا يوجد توقيع محفوظ لحسابك — احفظه من «توقيعي»');
+    return DriveApp.getFileById(fid).getBlob();
+  }
+  if (!/^data:image\/png;base64,/.test(v.dataUrl || '')) throw new Error('التوقيع مطلوب');
+  if (v.dataUrl.length > 2800000) throw new Error('حجم صورة التوقيع كبير');
+  return Utilities.newBlob(Utilities.base64Decode(String(v.dataUrl).split(',')[1]), 'image/png', 'sig.png');
+}
+function applySignature_(st, blob, method, account, folder) {
+  folder = folder || DriveApp.getFolderById(req_(st.ReqID).FolderId);
+  const bytes = blob.getBytes(), signedAt = nowIso_();
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    bytes.concat(Utilities.newBlob([st.ReqID, st.Key, account, signedAt].join('|')).getBytes()));
+  const hash = digest.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+  const file = folder.createFile(Utilities.newBlob(bytes, 'image/png', st.ReqID + '_' + st.Key + '.png'));
+  update_('Steps', st._row, { Status: 'SIGNED', Method: method, SignedAt: signedAt, SignedByAccount: account, FileId: file.getId(), Hash: hash, Token: '', UpdatedAt: signedAt });
+  st.Status = 'SIGNED';
+}
+function stepById_(sid) {
+  const s = readAll_('Steps').find(function (x) { return x.StepID === sid; });
+  if (!s) throw new Error('خطوة التوقيع غير موجودة');
+  return s;
+}
+
+/**
+ * Core signing action.
+ * a = { decision:'CLEARED'|'HOLD', remarks, sig:{method:'draw'|'saved', dataUrl, uploaded} }
+ * - CLEARED: signature required → SIGNED, workflow advances.
+ * - HOLD   : no signature, remarks required → step stays open (HOLD) and HR is notified.
+ */
+function signStep_(s, a, email, inPerson) {
+  const r = req_(s.ReqID);
+  if (r.Status === 'COMPLETED' || r.Status === 'CANCELLED') throw new Error('الطلب ' + REQ_STATUS_AR[r.Status]);
+  if (s.Status !== 'PENDING' && s.Status !== 'HOLD') throw new Error(s.Status === 'SIGNED' ? 'تم التوقيع مسبقاً' : 'لم يحن دور هذه الجهة بعد في مسار التوقيع');
+  a = a || {};
+  const remarks = String(a.remarks || '').trim().slice(0, 1000);
+  if (a.decision === 'HOLD') {
+    if (!remarks) throw new Error('اكتب الملاحظات / المستحقات التي تمنع الإخلاء');
+    update_('Steps', s._row, { Status: 'HOLD', Decision: 'HOLD', Remarks: remarks, UpdatedAt: nowIso_() });
+    audit_(s.ReqID, 'HOLD', email, s.LabelAr + ': ' + remarks);
+    advance_(s.ReqID);
+    if ((setting_('NOTIFY_ON_HOLD') || 'yes') === 'yes') {
+      sendMail_(r.CreatedBy, 'تعليق إخلاء طرف — ' + s.LabelAr + ' · ' + r.ReqID,
+        mailWrap_('تعليق إخلاء الطرف لدى جهة', '<p>علّقت <b>' + esc_(s.LabelAr) + '</b> (' + esc_(s.SignerName || email) + ') إخلاء طرف الموظف <b>' + esc_(r.EmpName) +
+          '</b> في الطلب <b>' + esc_(r.ReqID) + '</b>.</p><p><b>الملاحظات / المستحقات:</b><br>' + esc_(remarks).replace(/\n/g, '<br>') +
+          '</p><p>يستكمل الطلب بعد معالجتها وتوقيع الجهة بالإخلاء.</p><p><a href="' + getAppUrl() + '?req=' + encodeURIComponent(r.ReqID) + '">فتح الطلب</a></p>'));
+    }
+    return 'HOLD';
+  }
+  checkSigVal_(a.sig, s.LabelAr);
+  const method = a.sig.method === 'saved' ? 'SAVED' : (inPerson ? 'IN_PERSON' : (a.sig.uploaded ? 'UPLOAD' : 'DRAW'));
+  update_('Steps', s._row, { Decision: s.Phase === 'DEPT' ? 'CLEARED' : (s.Key === 'EMPLOYEE' ? 'ACK' : 'APPROVED'), Remarks: remarks });
+  applySignature_(s, sigBlob_(a.sig, email), method, email);
+  audit_(s.ReqID, 'SIGNED', email, s.LabelAr + (inPerson ? ' (حضوري)' : ''));
+  if (a.saveAsMine && a.sig.dataUrl && lc_(s.SignerEmail) === email) { try { saveMySignature(a.sig.dataUrl); } catch (e) { } }
+  return advance_(s.ReqID);
+}
+
+/** Signer signs from inside the platform. */
+function signStep(stepId, a) {
+  const me = anyDomainUser_();
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const s = stepById_(stepId);
+    const inPerson = !!(a && a.inPerson);
+    if (inPerson) {
+      if (me.perms.indexOf('manage') < 0) throw new Error('التوقيع الحضوري متاح لرأس المال البشري فقط');
+      if (s.Key !== 'EMPLOYEE') throw new Error('التوقيع الحضوري متاح لخطوة الموظف فقط');
+      if (a.decision === 'HOLD') throw new Error('غير متاح');
+    } else if (lc_(s.SignerEmail) !== me.email) throw new Error('هذا التوقيع مخصص لحساب آخر (' + maskEmail_(s.SignerEmail) + ')');
+    signStep_(s, a, me.email, inPerson);
+    return getRequest(s.ReqID);
+  } finally { lock.releaseLock(); }
+}
+
+/** Secure e-mail link (?sign=token). */
+function getSignRequest(token) {
+  const email = currentEmail_();
+  if (!email || !isDomain_(email)) throw new Error('غير مصرح');
+  const s = readAll_('Steps').find(function (x) { return x.Token && x.Token === token; });
+  if (!s) {
+    return { state: 'invalid' };
+  }
+  if (lc_(s.SignerEmail) !== email) return { state: 'mismatch', expected: maskEmail_(s.SignerEmail) };
+  if (s.Status !== 'PENDING' && s.Status !== 'HOLD') return { state: 'done' };
+  const f = full_(s.ReqID, true);
+  return {
+    state: 'ok', step: lightStep_(s), req: strip_(f.r), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f, false),
+    quick: (directory_().find(function (d) { return d.key === s.Key; }) || {}).quick || [], saved: savedSigDataUrl_(email)
+  };
+}
+function submitSign(token, a) {
+  const email = currentEmail_();
+  if (!email || !isDomain_(email)) throw new Error('غير مصرح');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const s = readAll_('Steps').find(function (x) { return x.Token && x.Token === token; });
+    if (!s) throw new Error('رابط التوقيع غير صالح أو تم التوقيع مسبقاً');
+    if (lc_(s.SignerEmail) !== email) throw new Error('هذا الرابط مخصص لحساب آخر');
+    const res = signStep_(s, a, email, false);
+    return { ok: true, result: res, ReqID: s.ReqID };
+  } finally { lock.releaseLock(); }
+}
+function maskEmail_(e) { const p = String(e || '').split('@'); return p[0] ? p[0].slice(0, 2) + '•••@' + (p[1] || '') : '—'; }
+
+function sendSignRequest_(s, r) {
+  if (!s.SignerEmail || !isDomain_(s.SignerEmail)) {
+    if (s.Key === 'EMPLOYEE') sendMail_(r.CreatedBy, 'مطلوب توقيع الموظف حضورياً — ' + r.ReqID,
+      mailWrap_('توقيع الموظف', '<p>اكتملت توقيعات الجهات على طلب إخلاء الطرف <b>' + esc_(r.ReqID) + '</b>، والمطلوب الآن توقيع الموظف <b>' + esc_(r.EmpName) +
+        '</b>. لا يوجد بريد جامعي فعّال للموظف — يرجى أخذ توقيعه حضورياً من صفحة الطلب.</p><p><a href="' + getAppUrl() + '?req=' + encodeURIComponent(r.ReqID) + '">فتح الطلب</a></p>'));
+    return;
+  }
+  const url = getAppUrl() + '?sign=' + encodeURIComponent(s.Token);
+  const role = s.Phase === 'DEPT' ? 'إخلاء طرف الموظف من جهتكم' : (s.Key === 'EMPLOYEE' ? 'الإقرار بنموذج إخلاء الطرف' : 'الاعتماد النهائي بصفتكم ' + s.LabelAr);
+  const body = '<p>السلام عليكم ' + esc_(s.SignerName || '') + '،</p>' +
+    '<p>مطلوب منكم <b>' + role + '</b> في طلب إخلاء الطرف رقم <b>' + esc_(r.ReqID) + '</b>.</p>' +
+    '<table style="border-collapse:collapse;font-size:13px;margin:8px 0">' +
+    [['الموظف', r.EmpName + ' (' + r.EmpNo + ')'], ['الإدارة', r.Dept], ['الوظيفة', r.JobTitle], ['آخر يوم عمل', d10_(r.LastWorkDay)], ['سبب ترك العمل', r.Reason], ['الجهة المطلوبة', s.LabelAr]]
+      .map(function (x) { return '<tr><td style="padding:3px 10px;color:#6b5a80">' + x[0] + '</td><td style="padding:3px 10px;font-weight:bold">' + esc_(x[1]) + '</td></tr>'; }).join('') + '</table>' +
+    '<p style="margin:22px 0"><a href="' + url + '" style="background:#501e8c;color:#fff;padding:11px 22px;border-radius:4px;text-decoration:none;font-weight:bold">مراجعة الطلب والتوقيع</a></p>' +
+    '<p style="color:#6b5a80;font-size:12px">لا يُفتح الرابط إلا بالدخول بالحساب الجامعي ' + esc_(s.SignerEmail) + '. إن وُجدت مستحقات أو ملاحظات تمنع الإخلاء يمكنكم «تعليق الإخلاء» مع ذكرها.</p>';
+  sendMail_(s.SignerEmail, 'مطلوب توقيعكم — إخلاء طرف ' + r.EmpName + ' · ' + r.ReqID, mailWrap_('طلب توقيع إخلاء طرف', body));
+}
+
+/* ============================ HR management ============================ */
+function resendStep(stepId) {
+  const me = needPerm_('manage');
+  const s = stepById_(stepId);
+  if (s.Status !== 'PENDING' && s.Status !== 'HOLD') throw new Error('لا يوجد توقيع معلّق لهذه الخطوة');
+  s.Token = Utilities.getUuid();
+  update_('Steps', s._row, { Token: s.Token, RequestedAt: nowIso_(), RemindedAt: nowIso_() });
+  sendSignRequest_(s, req_(s.ReqID));
+  audit_(s.ReqID, 'RESENT', me.email, s.LabelAr);
+  return true;
+}
+function reassignStep(stepId, who) {
+  const me = needPerm_('manage');
+  const s = stepById_(stepId);
+  if (s.Status === 'SIGNED' || s.Status === 'NA') throw new Error('لا يمكن تغيير موقّع خطوة مكتملة');
+  const email = lc_(who && who.email);
+  if (s.Key !== 'EMPLOYEE' && !isDomain_(email)) throw new Error('البريد يجب أن يكون @' + CONFIG.DOMAIN);
+  const patch = { SignerName: who.name || '', SignerTitle: who.title || '', SignerEmail: email, UpdatedAt: nowIso_() };
+  if (s.Status === 'PENDING' || s.Status === 'HOLD') patch.Token = Utilities.getUuid();
+  update_('Steps', s._row, patch);
+  audit_(s.ReqID, 'REASSIGNED', me.email, s.LabelAr + ': ' + s.SignerEmail + ' → ' + email);
+  if (patch.Token) sendSignRequest_(stepById_(stepId), req_(s.ReqID));
+  return getRequest(s.ReqID);
+}
+function cancelRequest(id, reason) {
+  const me = needPerm_('manage');
+  if (!reason) throw new Error('اكتب سبب الإلغاء');
+  const r = req_(id);
+  if (r.Status === 'COMPLETED') throw new Error('لا يمكن إلغاء طلب مكتمل');
+  update_('Requests', r._row, { Status: 'CANCELLED', CancelledReason: reason, UpdatedAt: nowIso_(), CurrentStepLabel: 'ملغى' });
+  stepsOf_(id).forEach(function (s) { if (s.Token) update_('Steps', s._row, { Token: '' }); });
+  audit_(id, 'CANCELLED', me.email, reason);
+  return getRequest(id);
+}
+function regeneratePdf(id) {
+  needPerm_('manage');
+  const r = req_(id);
+  if (r.Status !== 'COMPLETED') throw new Error('يُصدر النموذج النهائي بعد اكتمال جميع التوقيعات');
+  const file = makePdf_(id);
+  update_('Requests', r._row, { PdfUrl: file.getUrl(), UpdatedAt: nowIso_() });
+  return file.getUrl();
+}
+function getAudit(id) {
+  needPerm_(['view']);
+  return readAll_('AuditLog').filter(function (a) { return a.ReqID === id; }).map(strip_);
+}
+
+/* ============================ Reminders (automation) ============================ */
+/** Daily trigger: re-sends the signing link to signers waiting longer than REMIND_AFTER_DAYS. */
+function sendReminders() {
+  const days = Number(setting_('REMIND_AFTER_DAYS') || 0);
+  if (!days) return 0;
+  const limit = Date.now() - days * 86400000;
+  const reqs = {}; readAll_('Requests').forEach(function (r) { reqs[r.ReqID] = r; });
+  let n = 0;
+  readAll_('Steps').forEach(function (s) {
+    if (s.Status !== 'PENDING' || !s.Token || !isDomain_(s.SignerEmail)) return;
+    const r = reqs[s.ReqID];
+    if (!r || (r.Status !== 'IN_DEPTS' && r.Status !== 'IN_FINAL')) return;
+    const last = new Date(String(s.RemindedAt || s.RequestedAt).replace(' ', 'T') + '+03:00').getTime();
+    if (!(last < limit)) return;
+    sendSignRequest_(s, r);
+    update_('Steps', s._row, { RemindedAt: nowIso_() });
+    audit_(s.ReqID, 'REMINDER', 'system', s.LabelAr);
+    n++;
+  });
+  return n;
+}
+
+/* ============================ Document (HR03P) & PDF ============================ */
+function makePdf_(id) {
+  const f = full_(id, true);
+  const name = id + '_نموذج_إخلاء_طرف_' + String(f.r.EmpName).replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+  const pdf = Utilities.newBlob(docHtml_(f, true), 'text/html', id + '.html').getAs('application/pdf').setName(name);
+  const folder = DriveApp.getFolderById(f.r.FolderId);
+  const old = folder.getFilesByName(name);
+  while (old.hasNext()) old.next().setTrashed(true);
+  return folder.createFile(pdf);
+}
+function writeJson_(id) {
+  const f = full_(id, false);
+  const data = JSON.stringify({ appVersion: APP_VERSION, exportedAt: nowIso_(), request: strip_(f.r), steps: f.steps.map(strip_), audit: readAll_('AuditLog').filter(function (a) { return a.ReqID === id; }).map(strip_) }, null, 2);
+  DriveApp.getFolderById(f.r.FolderId).createFile(id + '.json', data, 'application/json');
+}
+function logos_(embed) {
+  if (!embed) return CONFIG.LOGOS;
+  const cache = CacheService.getScriptCache(), out = {};
+  Object.keys(CONFIG.LOGOS).forEach(function (k) {
+    let v = cache.get('logo_' + k);
+    if (!v) {
+      try {
+        const res = UrlFetchApp.fetch(CONFIG.LOGOS[k], { muteHttpExceptions: true });
+        if (res.getResponseCode() === 200) { v = 'data:image/png;base64,' + Utilities.base64Encode(res.getBlob().getBytes()); if (v.length < 95000) cache.put('logo_' + k, v, 21600); }
+      } catch (e) { }
+    }
+    out[k] = v || '';
+  });
+  return out;
+}
+
+function docHtml_(f, forPdf) {
+  const r = f.r, L = logos_(forPdf), display = setting_('SIG_DISPLAY') || 'image';
+  const S = function (k) { return f.steps.find(function (s) { return s.Key === k; }); };
+  const sigImg = function (s) {
+    if (!s) return '';
+    if (s.Status === 'SIGNED') return (display === 'image' && s.dataUrl) ? '<img class="si" src="' + s.dataUrl + '">' : '<span class="stamp">✔ موقّع إلكترونياً</span>';
+    if (s.Status === 'NA') return '<span class="na">—</span>';
+    if (s.Status === 'HOLD') return '<span class="hold">معلّق</span>';
+    if (s.Status === 'PENDING') return '<span class="pend">بانتظار التوقيع</span>';
+    return '';
+  };
+  const dateOf = function (s) { return s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? '<br><small>' + hijri_(s.SignedAt) + '</small>' : '') : ''; };
+  const deptRows = f.steps.filter(function (s) { return s.Phase === 'DEPT'; }).sort(function (a, b) {
+    const o = DIRECTORY_SEED.map(function (x) { return x[0]; }); return o.indexOf(a.Key) - o.indexOf(b.Key);
+  }).map(function (s) {
+    let rem = '';
+    if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
+    else {
+      rem = esc_(s.Remarks || '').replace(/\n/g, '<br>');
+      if (s.Status === 'SIGNED' && !rem) rem = 'لا توجد ملاحظات — تم الإخلاء';
+      if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
+      if (s.SignerName && s.Status !== 'WAITING') rem += '<div class="who">' + esc_(s.SignerName) + (s.SignerTitle ? ' — ' + esc_(s.SignerTitle) : '') + '</div>';
+    }
+    return '<tr><th class="dl">' + esc_(s.LabelAr) + '<br><span class="en sub">' + esc_(s.LabelEn) + '</span></th><td class="rm">' + rem + '</td><td class="dt">' + dateOf(s) + '</td><td class="sg">' + sigImg(s) + '</td></tr>';
+  }).join('');
+  const finRow = function (k, labelAr, labelEn, nameVal) {
+    const s = S(k);
+    return '<tr><th class="dl">' + labelAr + '<br><span class="en sub">' + labelEn + '</span></th><td class="v">' + esc_(nameVal || (s && s.SignerName) || '') +
+      '</td><th class="lb">التوقيع<br><span class="en sub">SIGNATURE</span></th><td class="sg">' + sigImg(s) + '</td><th class="lb">التاريخ<br><span class="en sub">Date</span></th><td class="dt">' + dateOf(s) + '</td></tr>';
+  };
+  const reasonTxt = r.Reason + (r.ReasonDetails ? ' — ' + r.ReasonDetails : '');
+  const verif = f.steps.filter(function (s) { return s.Status === 'SIGNED'; }).map(function (s) {
+    return '<tr><td>' + esc_(s.LabelAr) + '</td><td>' + esc_(s.SignerName || '') + '</td><td class="en">' + esc_(s.SignedByAccount) + '</td><td class="en">' + fmtDT_(s.SignedAt) +
+      '</td><td>' + esc_(METHOD_AR[s.Method] || s.Method) + '</td><td class="en hash">' + esc_(String(s.Hash || '').slice(0, 20)) + '…</td></tr>';
+  }).join('');
+  const fonts = forPdf ? '' : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">';
+  const statusTxt = REQ_STATUS_AR[r.Status] || r.Status;
+  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' + fonts + '<style>' +
+    '@page{size:A4;margin:12mm}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#000;font-size:11px;margin:0;padding:10px}' +
+    'table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:4px 6px;vertical-align:middle}' +
+    '.hd td{text-align:center;font-weight:700}.hd img{height:46px}.hd .lab{font-size:10px;color:#333;font-weight:600}' +
+    'h1{font-size:15px;text-align:center;margin:12px 0 6px}h1 .en{font-size:12px}' +
+    '.kv th{background:#e9e4f1;width:18%;font-weight:700;text-align:center;font-size:10.5px}.kv td{color:#0a6eaa;font-weight:700;text-align:center;width:32%}' +
+    '.sub{font-size:9px;font-weight:600;color:#333}.en{direction:ltr;unicode-bidi:isolate}' +
+    '.box{margin-top:8px}.box th{background:#e9e4f1;width:22%}.box td{color:#0a6eaa;font-weight:700;text-align:center}' +
+    '.dp{margin-top:8px}.dp thead th{background:#e9e4f1;text-align:center}.dp .dl{background:#f4f1f8;width:17%;text-align:center}' +
+    '.dp .rm{color:#0a6eaa;font-weight:600;text-align:right;line-height:1.6}.dp .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
+    '.dp .sg,.fn .sg{width:20%;text-align:center;height:46px}.si{max-height:42px;max-width:150px}' +
+    '.who{color:#555;font-size:9.5px;font-weight:600;margin-top:2px}.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
+    '.stamp{border:2px solid #0a6eaa;color:#0a6eaa;padding:2px 8px;border-radius:4px;font-weight:700;font-size:10px}' +
+    '.fn{margin-top:10px}.fn .dl{background:#f4f1f8;width:17%;text-align:center}.fn .lb{background:#e9e4f1;width:9%;text-align:center}.fn .v{color:#0a6eaa;font-weight:700;text-align:center}.fn .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
+    '.meta{display:flex;justify-content:space-between;font-size:10px;margin:6px 0;color:#333}.meta b{color:#0a6eaa}' +
+    '.vf{margin-top:12px;font-size:9.5px}.vf th{background:#f4f1f8}.vf td{color:#333}.hash{font-family:monospace;font-size:8.5px}' +
+    '.foot{margin-top:10px;border-top:1px solid #aaa;padding-top:5px;font-size:9px;color:#555;display:flex;justify-content:space-between;align-items:center}' +
+    '</style></head><body>' +
+    '<table class="hd"><tr><td rowspan="2" style="width:28%">' + (L.sru ? '<img src="' + L.sru + '">' : 'جامعة سليمان الراجحي') + '</td>' +
+    '<td colspan="3" style="font-size:13px">العنوان: نموذج إخلاء طرف</td><td rowspan="2" style="width:9%;font-size:13px" class="en">' + esc_(r.FormRef || setting_('FORM_REF') || 'HR03P') + '</td></tr>' +
+    '<tr><td><div class="lab">تاريخ السريان:</div><span class="en">' + esc_(setting_('FORM_EFFECTIVE') || '') + '</span></td><td><div class="lab">استحقاق المراجعة:</div>' + esc_(setting_('FORM_REVIEW') || '') +
+    '</td><td><div class="lab">رقم التعديل</div>' + esc_(setting_('FORM_REVISION') || '') + '<div class="lab" style="margin-top:3px">يتم التطبيق على:</div><span style="font-size:9.5px">' + esc_(setting_('FORM_SCOPE') || '') + '</span></td></tr></table>' +
+    '<h1>نموذج إخلاء طرف &nbsp;<span class="en">Clearance Form</span></h1>' +
+    '<div class="meta"><span>رقم الطلب: <b class="en">' + esc_(r.ReqID) + '</b></span><span>الحالة: <b>' + statusTxt + '</b></span><span>مسار التوقيع: <b>' + esc_(MODE_AR[r.Mode] || '') + '</b></span><span>أُنشئ: <b class="en">' + fmtDT_(r.CreatedAt) + '</b></span></div>' +
+    '<table class="kv">' +
+    '<tr><th>الاسم<br><span class="en sub">NAME</span></th><td>' + esc_(r.EmpName) + '</td><th>تاريخ التعيين<br><span class="en sub">JOINING DATE</span></th><td class="en">' + esc_(d10_(r.JoiningDate)) + '</td></tr>' +
+    '<tr><th>الإدارة<br><span class="en sub">DEPT</span></th><td>' + esc_(r.Dept) + '</td><th>القسم<br><span class="en sub">SECTION</span></th><td>' + esc_(r.Section) + '</td></tr>' +
+    '<tr><th>الوظيفة<br><span class="en sub">JOB TITLE</span></th><td>' + esc_(r.JobTitle) + '</td><th>الرقم الوظيفي<br><span class="en sub">EMP NO</span></th><td class="en">' + esc_(r.EmpNo) + '</td></tr>' +
+    '<tr><th>تاريخ البدء بإخلاء الطرف<br><span class="en sub">CLEARANCE START DATE</span></th><td class="en">' + esc_(d10_(r.ClearanceStartDate)) + '</td><th>تاريخ آخر يوم عمل<br><span class="en sub">LAST WORK DAY</span></th><td class="en">' + esc_(d10_(r.LastWorkDay)) + '</td></tr></table>' +
+    '<table class="box"><tr><th>سبب ترك العمل<br><span class="sub">(استقالة، إنهاء عقد العمل)</span></th><td>' + esc_(reasonTxt) + '</td><th class="en" style="width:22%">Reason of leaving<br><span class="sub">(Resignation, end contract)</span></th></tr></table>' +
+    '<table class="box"><tr><th>إسم القائم بالإعمال</th><td>' + esc_(r.ActingEmployee || '—') + '</td><th class="en" style="width:22%">Acting employee</th></tr></table>' +
+    '<table class="dp"><thead><tr><th>الإدارة<br><span class="en sub">Dept</span></th><th>ملاحظات<br><span class="en sub">Remarks</span></th><th>التاريخ<br><span class="en sub">Date</span></th><th>التوقيع<br><span class="en sub">Signature</span></th></tr></thead><tbody>' + deptRows + '</tbody></table>' +
+    '<table class="fn">' + finRow('EMPLOYEE', 'إسم الموظف', 'Employee\'s Name', r.EmpName) + finRow('FINANCE_MANAGER', 'المدير المالي', 'Finance Manager') + finRow('HR_MANAGER', 'مدير الموارد البشرية', 'HR Manager') + '</table>' +
+    (verif ? '<table class="vf"><tr><th colspan="6" style="text-align:right">سجل التوثيق الإلكتروني — Electronic signature log</th></tr><tr><th>الجهة</th><th>الموقّع</th><th>الحساب الجامعي</th><th>الوقت</th><th>الطريقة</th><th>بصمة SHA-256</th></tr>' + verif + '</table>' : '') +
+    (r.HRNotes ? '<div style="margin-top:8px;font-size:10px"><b>ملاحظات رأس المال البشري:</b> ' + esc_(r.HRNotes) + '</div>' : '') +
+    '<div class="foot">' + (L.itoc ? '<img src="' + L.itoc + '" style="height:24px">' : '<b>ITOC</b>') + '<span>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</span><span>وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني وبصمة SHA-256</span></div>' +
+    '</body></html>';
+}
+
+/* ============================ Saved signatures ("توقيعي") ============================ */
+function savedFolder_() {
+  const root = DriveApp.getFolderById(CONFIG.ROOT_FOLDER_ID);
+  const it = root.getFoldersByName('SavedSignatures - التواقيع المحفوظة');
+  return it.hasNext() ? it.next() : root.createFolder('SavedSignatures - التواقيع المحفوظة');
+}
+function savedSigFileId_(email) { const r = readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; }); return r && r.FileId ? r.FileId : ''; }
+function savedSigDataUrl_(email) {
+  const id = savedSigFileId_(email);
+  if (!id) return '';
+  try { return 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()); } catch (e) { return ''; }
+}
+function saveMySignature(dataUrl) {
+  const email = currentEmail_();
+  if (!email || !isDomain_(email)) throw new Error('غير مصرح');
+  if (!/^data:image\/png;base64,/.test(dataUrl || '')) throw new Error('التوقيع غير صالح');
+  if (dataUrl.length > 2800000) throw new Error('حجم صورة التوقيع كبير');
+  const file = savedFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(dataUrl.split(',')[1]), 'image/png', email + '.png'));
+  const r = readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; });
+  if (r) { try { DriveApp.getFileById(r.FileId).setTrashed(true); } catch (e) { } update_('SavedSignatures', r._row, { FileId: file.getId(), UpdatedAt: nowIso_() }); }
+  else append_('SavedSignatures', { Email: email, Name: nameOf_(email), FileId: file.getId(), UpdatedAt: nowIso_() });
+  return savedSigDataUrl_(email);
+}
+function getMySignature() {
+  const email = currentEmail_();
+  if (!email || !isDomain_(email)) throw new Error('غير مصرح');
+  return { email: email, saved: savedSigDataUrl_(email) };
+}
+function deleteMySignature() {
+  const email = currentEmail_();
+  const r = readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; });
+  if (r) { try { DriveApp.getFileById(r.FileId).setTrashed(true); } catch (e) { } sh_('SavedSignatures').deleteRow(r._row); }
+  return true;
+}
+
+/* ============================ Admin ============================ */
+function getAdminData() {
+  const me = needPerm_(['users', 'settings']);
+  return {
+    users: me.perms.indexOf('users') > -1 ? readAll_('Users').map(strip_) : [],
+    requests: me.perms.indexOf('users') > -1 ? readAll_('AccessRequests').filter(function (r) { return r.Status === 'PENDING'; }).map(strip_) : [],
+    settings: me.perms.indexOf('settings') > -1 ? readAll_('Settings').map(strip_) : [],
+    accessLog: me.perms.indexOf('settings') > -1 ? readAll_('AccessLog').slice(-150).reverse().map(strip_) : [],
+    reminders: triggerInstalled_(), roleLabels: ROLE_LABELS
+  };
+}
+function saveUser(u) {
+  const me = needPerm_('users');
+  const email = lc_(u && u.email);
+  if (!isDomain_(email)) throw new Error('البريد يجب أن يكون @' + CONFIG.DOMAIN);
+  if (!ROLE_PERMS[u.role]) throw new Error('دور غير صالح');
+  const cur = userRec_(email), now = nowIso_();
+  if (cur) update_('Users', cur._row, { Name: u.name || cur.Name, Role: u.role, Active: 'TRUE', Department: u.department || cur.Department, UpdatedAt: now, UpdatedBy: me.email });
+  else append_('Users', { Email: email, Name: u.name || '', Role: u.role, Active: 'TRUE', AddedAt: now, Department: u.department || '', UpdatedAt: now, UpdatedBy: me.email });
+  return getAdminData();
+}
+function removeUser(email) {
+  needPerm_('users');
+  email = lc_(email);
+  if (email === CONFIG.OWNER) throw new Error('لا يمكن حذف المالك');
+  const u = userRec_(email);
+  if (u) sh_('Users').deleteRow(u._row);
+  return getAdminData();
+}
+function decideAccessRequest(email, approve, role) {
+  const me = needPerm_('users');
+  email = lc_(email);
+  const r = readAll_('AccessRequests').find(function (x) { return lc_(x.Email) === email && x.Status === 'PENDING'; });
+  if (!r) throw new Error('لا يوجد طلب معلّق');
+  update_('AccessRequests', r._row, { Status: approve ? 'APPROVED' : 'REJECTED', Role: approve ? role : '', DecidedBy: me.email, DecidedAt: nowIso_() });
+  if (approve) saveUser({ email: email, role: role || 'Viewer' });
+  return getAdminData();
+}
+function saveSetting(key, value) {
+  needPerm_('settings');
+  const s = readAll_('Settings').find(function (x) { return x.Key === key; });
+  if (!s) throw new Error('إعداد غير معروف');
+  update_('Settings', s._row, { Value: value });
+  _settings = null;
+  return getAdminData();
+}
+
+/* ============================ Mail ============================ */
+function mailWrap_(title, inner) {
+  return '<div dir="rtl" style="font-family:Tahoma,Arial;max-width:620px;margin:auto;border:1px solid #e3dcef;border-radius:6px;overflow:hidden">' +
+    '<div style="background:linear-gradient(110deg,#501e8c,#4a1f8a,#2b3f9e);color:#fff;padding:16px 20px"><div style="font-size:12px;opacity:.85">جامعة سليمان الراجحي · منصة إخلاء الطرف · ITOC</div>' +
+    '<div style="font-size:18px;font-weight:bold;margin-top:4px">' + esc_(title) + '</div></div>' +
+    '<div style="padding:18px 20px;color:#241436;line-height:1.9">' + inner + '</div>' +
+    '<div style="background:#3a1464;color:#d9cfee;font-size:11px;padding:10px 20px">' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · للدعم: ' + CONFIG.SUPPORT_EMAIL + '</div></div>';
+}
+function sendMail_(to, subject, html, attachments) {
+  if (!to) return;
+  const opts = { htmlBody: html, name: CONFIG.SENDER_NAME, attachments: attachments || [] };
+  try { GmailApp.sendEmail(to, subject, 'يرجى عرض الرسالة بتنسيق HTML', Object.assign({ from: CONFIG.SENDER_ALIAS }, opts)); }
+  catch (e) { try { MailApp.sendEmail(Object.assign({ to: to, subject: subject }, opts)); } catch (e2) { console.error('mail', e2); } }
+}

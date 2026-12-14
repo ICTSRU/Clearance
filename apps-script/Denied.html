@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<?!= include('Styles'); ?>
+</head>
+<body>
+<script>const BOOT = <?!= boot ?>;</script>
+<div id="hdr"></div>
+<div class="sru-tech-bg hero"><div><div class="t1">منصة إخلاء الطرف <span class="badge en" id="verBadge"></span></div><div class="t2">تقنية المعلومات · ITOC</div></div></div>
+<main><div class="card" style="text-align:center;padding:40px" id="box"></div></main>
+<div id="ftr"></div>
+<?!= include('Common'); ?>
+<script>
+$('#hdr').innerHTML = brandHeader(BOOT.config);
+$('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
+$('#verBadge').textContent = 'v' + BOOT.version;
+const B = $('#box');
+if (BOOT.reason === 'domain') {
+  B.innerHTML = '<div style="font-size:42px">🔒</div><h2 style="color:var(--p)">الدخول بحساب الجامعة فقط</h2><p>هذه المنصة متاحة لحسابات <b class="en">@' + esc(BOOT.config.domain) + '</b> فقط.' + (BOOT.email ? '<br>الحساب الحالي: <span class="en">' + esc(BOOT.email) + '</span>' : '') + '</p><p class="hint">سجّل الخروج من Google ثم ادخل بحسابك الجامعي.</p>';
+} else {
+  B.innerHTML = '<div style="font-size:42px">🛡️</div><h2 style="color:var(--p)">لا تملك صلاحية الدخول بعد</h2><p>الحساب <b class="en">' + esc(BOOT.email) + '</b> غير مضاف إلى مستخدمي المنصة.</p>' +
+    '<div style="max-width:460px;margin:14px auto"><textarea id="note" placeholder="سبب الطلب / الإدارة (اختياري)"></textarea></div><button class="btn" id="req">إرسال طلب صلاحية</button>' +
+    '<div class="ackbox" style="max-width:520px;margin:22px auto 0">موقّع من إحدى الجهات؟ لا تحتاج صلاحية؛ افتح رابط التوقيع المرسل إلى بريدك. ولحفظ توقيعك مسبقاً — <a id="mySigGo" href="#" target="_top"><b>افتح صفحة «توقيعي»</b></a> لرسم توقيعك أو رفع صورته.</div>';
+  google.script.run.withSuccessHandler(u => { const a = document.getElementById('mySigGo'); if (a) a.href = u + '?page=mysig'; }).getAppUrl();
+  $('#req').onclick = async () => { busy(true); try { await api('requestAccess', $('#note').value); B.innerHTML = '<div style="font-size:42px">✅</div><h2 style="color:var(--p)">تم إرسال طلبك</h2><p>سيتم إشعارك بعد مراجعة الطلب.</p>'; } catch (e) { toast(e.message, 'err'); } busy(false); };
+}
+</script>
+</body>
+</html>

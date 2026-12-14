@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة إخلاء الطرف · ITOC</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+<style>
+:root{--p:#501e8c;--pd:#3a1464;--b:#0a6eaa;--bg:#f7f5fb;--ink:#241436;--mut:#6b5a80}
+*{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+.brandbar{background:#fff;display:flex;justify-content:space-between;align-items:center;padding:8px 22px}
+.brandbar img{height:40px}
+.rule{height:5px;background:linear-gradient(110deg,#501e8c,#4a1f8a,#2b3f9e)}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:30px 16px}
+.card{background:#fff;border:1px solid rgba(80,30,140,.12);border-radius:10px;max-width:460px;width:100%;padding:34px 30px;text-align:center;box-shadow:0 10px 30px rgba(80,30,140,.08)}
+.card h1{font-size:22px;color:var(--p);margin:6px 0}
+.card p{color:var(--mut);line-height:1.9;font-size:14px}
+.btn{display:inline-flex;gap:10px;align-items:center;justify-content:center;background:var(--p);color:#fff;text-decoration:none;border-radius:4px;padding:12px 22px;font-weight:700;margin-top:10px;width:100%}
+.btn:hover{background:var(--pd)}
+.dom{direction:ltr;unicode-bidi:isolate;font-weight:700;color:var(--b)}
+footer{background:linear-gradient(110deg,#3a1464,#2e2a80);color:#e7e0f4;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;font-size:12px;gap:10px;flex-wrap:wrap}
+footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display:block}.badge{background:rgba(255,255,255,.18);border-radius:20px;padding:2px 10px;font-weight:700}
+.sup{border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:6px 12px}.sup a{color:#bfe6ff}
+</style>
+</head>
+<body>
+<div class="brandbar"><img src="assets/logos/logo-sru.png" alt="جامعة سليمان الراجحي"><img src="assets/logos/logo-ictd.png" alt="ICTD"></div>
+<div class="rule"></div>
+<main>
+  <div class="card">
+    <div style="font-size:40px">📝✍️</div>
+    <h1>منصة إخلاء الطرف</h1>
+    <p>نموذج إخلاء الطرف HR03P بتوقيعات إلكترونية متوازية أو متتالية للجهات.<br>تسجيل الدخول يتم بالبريد الجامعي فقط <span class="dom">@sr.edu.sa</span><br>ستنتقل الآن إلى صفحة دخول Google.</p>
+    <a class="btn" id="go" href="#">تسجيل الدخول بحساب الجامعة</a>
+  </div>
+</main>
+<footer>
+  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v1.0</span></div>
+  <div style="display:flex;gap:12px;align-items:center"><div class="sup">For Support<br><a href="mailto:itoc@sr.edu.sa">itoc@sr.edu.sa</a></div>
+  <a href="https://ictsru.github.io/ITOC/#forms"><img src="assets/logos/logo-itoc.png" alt="ITOC"></a></div>
+</footer>
+<script>
+/* رابط تطبيق الويب المنشور (Apps Script /exec) */
+const WEB_APP_URL = 'PASTE_WEB_APP_EXEC_URL_HERE'; // ضع رابط /exec بعد النشر
+document.getElementById('go').href = 'https://accounts.google.com/AccountChooser?hd=sr.edu.sa&continue=' + encodeURIComponent(WEB_APP_URL);
+</script>
+</body>
+</html>

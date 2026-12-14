@@ -1,0 +1,254 @@
+<script>
+/* Shared helpers: API wrapper, signature pad, signature box, UI utilities */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function api(fn, ...a) {
+  return new Promise((res, rej) => {
+    google.script.run.withSuccessHandler(res).withFailureHandler(e => rej(e && e.message ? e : new Error(String(e))))[fn](...a);
+  });
+}
+function toast(msg, type) {
+  let h = $('#toast'); if (!h) { h = document.createElement('div'); h.id = 'toast'; document.body.appendChild(h); }
+  const d = document.createElement('div'); d.className = type || ''; d.textContent = msg; h.appendChild(d);
+  setTimeout(() => d.remove(), type === 'err' ? 7000 : 4200);
+}
+function busy(on, msg) {
+  let b = $('#busy');
+  if (on) {
+    if (!b) { b = document.createElement('div'); b.id = 'busy'; document.body.appendChild(b); }
+    b.innerHTML = '<div class="spin"></div><div>' + esc(msg || 'جارٍ المعالجة…') + '</div>';
+  } else if (b) b.remove();
+}
+
+const PADS = [];
+function SigPad(canvas) {
+  const ctx = canvas.getContext('2d');
+  let drawing = false, empty = true, last = null, w = 0;
+  function setup() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || r.width === w) return;
+    const ratio = Math.max(window.devicePixelRatio || 1, 1);
+    const prev = empty ? null : canvas.toDataURL();
+    w = r.width;
+    canvas.width = r.width * ratio; canvas.height = r.height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 2.3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1b1464';
+    if (prev) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, r.width, r.height); img.src = prev; }
+  }
+  const pos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  canvas.addEventListener('pointerdown', e => { setup(); drawing = true; last = pos(e); try { canvas.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); });
+  canvas.addEventListener('pointermove', e => {
+    if (!drawing) return; const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; empty = false; e.preventDefault();
+  });
+  ['pointerup', 'pointercancel'].forEach(t => canvas.addEventListener(t, () => drawing = false));
+  const api = {
+    clear() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); empty = true; },
+    isEmpty: () => empty, toDataURL: () => canvas.toDataURL('image/png'), resize: setup
+  };
+  PADS.push(api);
+  setTimeout(setup, 50);
+  return api;
+}
+window.addEventListener('resize', () => PADS.forEach(p => p.resize()));
+function resizePads() { setTimeout(() => PADS.forEach(p => p.resize()), 30); }
+
+/** Signature image -> transparent, trimmed PNG data URL (max 900×300). Returns '' when no ink is found. */
+function sigFromImage(img, removeBg) {
+  const sc = Math.min(1, 1400 / img.naturalWidth);
+  const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+  const id = x.getImageData(0, 0, w, h), d = id.data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    if (removeBg) { if (lum > 225) d[i + 3] = 0; else if (lum > 160) d[i + 3] = Math.round(d[i + 3] * (225 - lum) / 65); }
+    if (d[i + 3] > 20) { const p = i / 4, px = p % w, py = (p / w) | 0; if (px < minX) minX = px; if (px > maxX) maxX = px; if (py < minY) minY = py; if (py > maxY) maxY = py; }
+  }
+  if (maxX < 0) return '';
+  x.putImageData(id, 0, 0);
+  const pad = 8; minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad); maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+  const cw = maxX - minX + 1, ch = maxY - minY + 1, s2 = Math.min(1, 900 / cw, 300 / ch);
+  const o = document.createElement('canvas'); o.width = Math.round(cw * s2); o.height = Math.round(ch * s2);
+  o.getContext('2d').drawImage(c, minX, minY, cw, ch, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+function readImageFile(f) {
+  return new Promise((res, rej) => {
+    if (!f) return rej(new Error('لم يتم اختيار ملف'));
+    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return rej(new Error('الملف يجب أن يكون صورة PNG أو JPG'));
+    if (f.size > 5 * 1024 * 1024) return rej(new Error('حجم الصورة يتجاوز 5MB'));
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('تعذر قراءة الصورة')); im.src = r.result; };
+    r.readAsDataURL(f);
+  });
+}
+
+/** Signature box with method selection: in-person draw · upload image · saved signature · remote request by e-mail.
+ *  o = {title, getSigner()->{name,email}, me, savedUrl()->dataUrl, allowRemote} */
+function SigBox(host, o) {
+  const id = 'sg' + Math.random().toString(36).slice(2, 8);
+  host.innerHTML = '<div class="sigbox"><div class="sig-h"><b>' + esc(o.title) + '</b><span class="sig-who"></span></div>' +
+    '<div class="sig-methods">' +
+    '<label><input type="radio" name="' + id + '" value="draw" checked> ' + (o.drawLabel || 'توقيع حضوري الآن على هذا الجهاز') + '</label>' +
+    '<label><input type="radio" name="' + id + '" value="upload"> رفع صورة التوقيع</label>' +
+    '<label class="m-saved"><input type="radio" name="' + id + '" value="saved"> استخدام توقيعي المحفوظ</label>' +
+    (o.allowRemote !== false ? '<label class="m-email"><input type="radio" name="' + id + '" value="email"> إرسال طلب توقيع إلكتروني إلى بريد الموقّع</label>' : '') +
+    '</div>' +
+    '<div class="sig-draw"><canvas class="sig-canvas"></canvas><div class="sig-tools"><span>وقّع داخل المربع بالفأرة أو اللمس</span><button type="button" class="btn sm ghost sig-clear">مسح</button></div></div>' +
+    '<div class="sig-upload hidden"><label class="sig-drop" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:130px;border:2px dashed #c9bde0;border-radius:6px;background:#fff;cursor:pointer;text-align:center;padding:10px"><b style="color:var(--p)">اختر صورة التوقيع أو اسحبها هنا</b><span class="hint">PNG أو JPG حتى 5MB — حبر داكن على ورقة بيضاء</span><input type="file" class="sig-file hidden" accept="image/png,image/jpeg,image/webp"></label>' +
+    '<div class="sig-prev hidden"><img style="max-width:100%;max-height:120px;border:1px solid var(--bd);border-radius:4px;padding:6px;background:repeating-conic-gradient(#f3f0f8 0 25%,#fff 0 50%) 50%/16px 16px"><div class="row" style="margin-top:6px;font-size:12.5px"><label class="row" style="gap:6px"><input type="checkbox" class="sig-bg" checked style="width:auto"> إزالة الخلفية البيضاء</label><span class="spacer"></span><button type="button" class="btn ghost sm sig-other">صورة أخرى</button></div></div></div>' +
+    '<div class="sig-saved hidden"><img alt="التوقيع المحفوظ"><div class="hint">متاح فقط عندما يكون الموقّع هو صاحب الحساب الحالي.</div></div>' +
+    '<div class="sig-email hidden"><div class="hint">سيُرسل رابط توقيع آمن إلى البريد الجامعي للموقّع، ولا يُفتح إلا بالدخول بالحساب نفسه. تبقى المعاملة «بانتظار التوقيع» حتى يوقّع.</div></div>' +
+    '<label class="row sig-keep hidden" style="gap:6px;margin-top:8px;font-size:12.5px"><input type="checkbox" class="sig-keepbox" style="width:auto"> حفظه كـ«توقيعي» لاستخدامه لاحقاً</label></div>';
+  const box = host.firstElementChild;
+  const pad = SigPad($('.sig-canvas', box));
+  const method = () => ($('input[name=' + id + ']:checked', box) || {}).value || 'draw';
+  const signer = () => (o.getSigner ? o.getSigner() : {}) || {};
+  let upImg = null, upData = '';
+  const upRender = () => {
+    upData = upImg ? sigFromImage(upImg, $('.sig-bg', box).checked) : '';
+    if (upImg && !upData) toast('لم يُعثر على توقيع واضح في الصورة', 'err');
+    $('.sig-prev img', box).src = upData || '';
+    $('.sig-prev', box).classList.toggle('hidden', !upData); $('.sig-drop', box).classList.toggle('hidden', !!upData);
+  };
+  const upLoad = f => readImageFile(f).then(im => { upImg = im; upRender(); }).catch(e => toast(e.message, 'err'));
+  $('.sig-file', box).onchange = e => upLoad(e.target.files[0]);
+  const drop = $('.sig-drop', box);
+  ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.style.borderColor = 'var(--p)'; }));
+  ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.style.borderColor = ''; }));
+  drop.addEventListener('drop', e => upLoad(e.dataTransfer.files[0]));
+  $('.sig-bg', box).onchange = e => { e.stopPropagation(); upRender(); };
+  $('.sig-other', box).onclick = () => { upImg = null; $('.sig-file', box).value = ''; upRender(); };
+  function refresh() {
+    const s = signer();
+    const sv = o.savedUrl ? o.savedUrl() : '';
+    const canSaved = !!sv && !!s.email && s.email.toLowerCase() === String(o.me || '').toLowerCase();
+    $('.m-saved', box).classList.toggle('hidden', !canSaved);
+    if (!canSaved && method() === 'saved') $('input[value=draw]', box).checked = true;
+    const m = method();
+    $('.sig-draw', box).classList.toggle('hidden', m !== 'draw');
+    $('.sig-saved', box).classList.toggle('hidden', m !== 'saved');
+    $('.sig-email', box).classList.toggle('hidden', m !== 'email');
+    $('.sig-upload', box).classList.toggle('hidden', m !== 'upload');
+    const mine = !!s.email && s.email.toLowerCase() === String(o.me || '').toLowerCase();
+    $('.sig-keep', box).classList.toggle('hidden', !(o.offerSave !== false && mine && (m === 'draw' || m === 'upload')));
+    if (m === 'saved') $('.sig-saved img', box).src = sv;
+    if (m === 'draw') pad.resize();
+    $('.sig-who', box).textContent = s.name ? s.name + (s.email ? ' · ' + s.email : '') : '';
+  }
+  box.addEventListener('change', refresh);
+  $('.sig-clear', box).onclick = () => pad.clear();
+  refresh();
+  return {
+    refresh,
+    value() {
+      const m = method(), s = signer();
+      const keep = !$('.sig-keep', box).classList.contains('hidden') && $('.sig-keepbox', box).checked;
+      if (m === 'draw') { if (pad.isEmpty()) throw new Error('التوقيع مطلوب: ' + o.title); return { method: 'draw', dataUrl: pad.toDataURL(), saveAsMine: keep }; }
+      if (m === 'upload') { if (!upData) throw new Error('ارفع صورة التوقيع: ' + o.title); return { method: 'draw', dataUrl: upData, uploaded: true, saveAsMine: keep }; }
+      if (m === 'saved') return { method: 'saved' };
+      if (!s.email) throw new Error('أدخل البريد الجامعي للموقّع لإرسال طلب التوقيع: ' + o.title);
+      return { method: 'email' };
+    },
+    reset() { pad.clear(); upImg = null; $('.sig-file', box).value = ''; upRender(); $('.sig-keepbox', box).checked = false; $('input[value=draw]', box).checked = true; refresh(); }
+  };
+}
+
+const STATUS_AR = { IN_DEPTS: 'بانتظار توقيعات الجهات', IN_FINAL: 'بانتظار الاعتماد النهائي', COMPLETED: 'مكتمل', CANCELLED: 'ملغى' };
+const STEP_AR = { WAITING: 'في الانتظار', PENDING: 'بانتظار التوقيع', HOLD: 'معلّق', SIGNED: 'تم التوقيع', NA: 'لا ينطبق' };
+const MODE_AR = { PARALLEL: 'متوازٍ', SEQUENTIAL: 'متتالٍ', MIXED: 'مختلط' };
+const MODE_DESC = { PARALLEL: 'تصل الطلبات إلى جميع الجهات في وقت واحد', SEQUENTIAL: 'تنتقل من جهة إلى التي تليها بالترتيب', MIXED: 'الجهات ذات رقم المرحلة نفسه توقّع معاً، ثم المرحلة التالية' };
+const METHOD_AR = { DRAW: 'مرسوم', UPLOAD: 'صورة', SAVED: 'محفوظ', IN_PERSON: 'حضوري' };
+function d10(x) { return x ? String(x).slice(0, 10) : ''; }
+function dt16(x) { return x ? String(x).replace('T', ' ').slice(0, 16) : ''; }
+function today() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function chip(st) { return '<span class="chip st-' + esc(st) + '">' + esc(STATUS_AR[st] || st) + '</span>'; }
+function schip(st) { return '<span class="chip ss-' + esc(st) + '">' + esc(STEP_AR[st] || st) + '</span>'; }
+function icons() { try { lucide.createIcons(); } catch (e) { } }
+
+/* ============ المسار والخطوات التالية — pipeline renderer ============ */
+const PIPE_ICON = { done: '✓', active: '●', hold: '!', todo: '', cancel: '✕' };
+function renderPipeline(p, opt) {
+  opt = opt || {};
+  const st = p.stages.map((s, i) =>
+    '<div class="pp-st pp-' + s.state + '"><div class="pp-dot">' + (s.state === 'todo' ? (i + 1) : PIPE_ICON[s.state]) + '</div>' +
+    '<div class="pp-l">' + esc(s.label) + '</div><div class="pp-s">' + esc(s.sub || '') + '</div></div>').join('<div class="pp-ln"></div>');
+  const pct = p.total ? Math.round(100 * p.signed / p.total) : 0;
+  let html = '<div class="pipe"><div class="pp-head"><b><i data-lucide="route"></i> مسار الطلب</b><span class="spacer"></span>' +
+    '<span class="hint">اكتمل ' + p.signed + ' من ' + p.total + ' توقيعاً</span><div class="pp-bar"><div style="width:' + pct + '%"></div></div><b class="en">' + pct + '%</b></div>' +
+    '<div class="pp-row">' + st + '</div>';
+  if (!opt.compact) {
+    const cur = p.current.length ? p.current.map(c => '<li class="' + (c.status === 'HOLD' ? 'h' : '') + '"><b>' + esc(c.label) + '</b>' + (c.who ? ' — ' + esc(c.who) : '') +
+      (c.status === 'HOLD' ? ' <span class="chip ss-HOLD">معلّق</span>' : '') + '</li>').join('') : '<li>' + (p.status === 'COMPLETED' ? 'اكتمل الطلب ✓' : p.status === 'CANCELLED' ? 'الطلب ملغى' : '—') + '</li>';
+    const nx = p.next.length ? p.next.map(n => '<li>' + esc(n.label) + '</li>').join('') : '<li>لا توجد خطوات تالية</li>';
+    html += '<div class="pp-info"><div class="pp-box cur"><div class="pp-bt"><i data-lucide="map-pin"></i> الخطوة الحالية</div><ul>' + cur + '</ul></div>' +
+      '<div class="pp-box nxt"><div class="pp-bt"><i data-lucide="list-ordered"></i> الخطوات التالية</div><ol>' + nx + '</ol></div></div>';
+    if (p.groups && p.groups.length) html += '<div class="pp-gt">مسار توقيعات الجهات — ' + esc(MODE_AR[p.mode] || '') + '</div>' + renderGroups(p.groups);
+  }
+  return html + '</div>';
+}
+function renderGroups(groups) {
+  return '<div class="grp">' + groups.map(g => '<div class="grp-c"><div class="grp-h">المرحلة ' + g.seq + (g.items.length > 1 ? ' <small>(معاً)</small>' : '') + '</div>' +
+    g.items.map(it => '<div class="grp-i gi-' + esc(it.status || 'WAITING') + '" title="' + esc(STEP_AR[it.status] || '') + '"><span>' + esc(it.label) + '</span>' +
+      (it.who ? '<small>' + esc(it.who) + '</small>' : '') + '</div>').join('') + '</div>').join('<div class="grp-a">←</div>') + '</div>';
+}
+
+/* ============ لوحة التوقيع — sign panel (dept: clear / hold · final: approve) ============ */
+function SignPanel(host, step, o) {
+  o = o || {};
+  const dept = step.Phase === 'DEPT', emp = step.Key === 'EMPLOYEE';
+  const quick = (o.quick || []);
+  const holdTxt = dept ? 'تعليق الإخلاء — توجد مستحقات / ملاحظات لم تُستكمل' : 'تعليق مع ملاحظات (إعادة للمعالجة)';
+  const okTxt = dept ? 'إخلاء الطرف من جهتنا — لا توجد مستحقات مانعة' : (emp ? 'أقرّ بصحة البيانات وأوقّع على نموذج إخلاء الطرف' : 'اعتماد نموذج إخلاء الطرف');
+  host.innerHTML = '<div class="card signp"><h3><i data-lucide="pen-line"></i>' + esc(o.title || ('توقيعك بصفتك: ' + step.LabelAr)) + '</h3>' +
+    (step.Status === 'HOLD' ? '<div class="ackbox" style="border-color:var(--err);background:var(--errl)"><b>هذه الجهة علّقت الإخلاء سابقاً:</b> ' + esc(step.Remarks) + '<br>بعد معالجة الملاحظات اختر «إخلاء الطرف» ووقّع.</div>' : '') +
+    (o.inPerson ? '' : '<div class="dec"><label class="dec-o ok"><input type="radio" name="dec" value="CLEARED" checked><span>' + okTxt + '</span></label>' +
+      (emp ? '' : '<label class="dec-o hl"><input type="radio" name="dec" value="HOLD"><span>' + holdTxt + '</span></label>') + '</div>') +
+    '<div class="f" style="margin-top:10px"><label>الملاحظات <span class="hint">' + (dept ? '(تظهر في عمود «ملاحظات» في النموذج)' : '(اختياري)') + '</span></label>' +
+    (quick.length ? '<div class="qr">' + quick.map(q => '<button type="button" class="qchip">' + esc(q) + '</button>').join('') + '</div>' : '') +
+    '<textarea class="rem" placeholder="مثال: تم سحب الجهاز وملحقاته · تم إغلاق الحسابات الجامعية">' + esc(step.Status === 'HOLD' ? step.Remarks : '') + '</textarea></div>' +
+    '<div class="sgw" style="margin-top:10px"></div>' +
+    (emp ? '<div class="ackbox">أقرّ أنا الموقّع أدناه بأنني سلّمت جميع العهد والمستحقات للجهات المذكورة في النموذج، وأن البيانات الواردة فيه صحيحة.</div>' : '') +
+    '<label class="row" style="gap:6px;margin-top:10px;font-size:13px"><input type="checkbox" class="ack" style="width:auto"> اطّلعت على بيانات الطلب وأؤكد صحة ما أدخلته</label>' +
+    '<div class="row" style="margin-top:12px"><span class="hint">يُوثَّق التوقيع بالحساب الجامعي والختم الزمني وبصمة SHA-256.</span><span class="spacer"></span><button class="btn go"><i data-lucide="check"></i>' + (o.button || 'اعتماد') + '</button></div></div>';
+  const box = host.firstElementChild;
+  const sb = SigBox($('.sgw', box), {
+    title: o.inPerson ? 'توقيع الموظف (حضورياً)' : 'التوقيع', me: o.me, savedUrl: () => o.saved || '', allowRemote: false,
+    offerSave: !o.inPerson, drawLabel: o.inPerson ? 'يوقّع الموظف الآن على هذا الجهاز' : 'رسم التوقيع الآن',
+    getSigner: () => ({ name: step.SignerName, email: o.inPerson ? '' : step.SignerEmail })
+  });
+  const dec = () => o.inPerson ? 'CLEARED' : (($('input[name=dec]:checked', box) || {}).value || 'CLEARED');
+  const sync = () => { $('.sgw', box).classList.toggle('hidden', dec() === 'HOLD'); $('.go', box).classList.toggle('red', dec() === 'HOLD'); };
+  $$('input[name=dec]', box).forEach(r => r.onchange = sync);
+  $$('.qchip', box).forEach(b => b.onclick = () => { const t = $('.rem', box); t.value = (t.value.trim() ? t.value.trim() + '\n' : '') + b.textContent; });
+  $('.go', box).onclick = async () => {
+    try {
+      if (!$('.ack', box).checked) throw new Error('يرجى تأكيد الاطلاع على بيانات الطلب');
+      const a = { decision: dec(), remarks: $('.rem', box).value.trim(), inPerson: !!o.inPerson };
+      if (a.decision === 'HOLD') { if (!a.remarks) throw new Error('اكتب الملاحظات / المستحقات التي تمنع الإخلاء'); }
+      else { const v = sb.value(); a.sig = v; a.saveAsMine = !!v.saveAsMine; }
+      busy(true, a.decision === 'HOLD' ? 'جارٍ تسجيل التعليق…' : 'جارٍ اعتماد التوقيع…');
+      const res = await o.submit(a);
+      busy(false);
+      toast(a.decision === 'HOLD' ? 'تم تعليق الإخلاء وإشعار رأس المال البشري' : 'تم التوقيع بنجاح', 'ok');
+      o.done && o.done(res, a);
+    } catch (e) { busy(false); toast(e.message, 'err'); }
+  };
+  sync(); icons();
+}
+
+function brandHeader(cfg, sub) {
+  const L = cfg.logos;
+  return '<div class="brandbar"><img src="' + L.sru + '" alt="جامعة سليمان الراجحي" onerror="this.outerHTML=\'<span class=ph>جامعة سليمان الراجحي</span>\'">' +
+    '<img src="' + L.ictd + '" alt="ICTD" onerror="this.outerHTML=\'<span class=ph>ICTD</span>\'"></div>';
+}
+function brandFooter(cfg, version) {
+  return '<footer class="sru-tech-bg-dark">' +
+    '<div>' + esc(cfg.appTitle) + ' · <span class="en">' + esc(cfg.appTitleEn) + '</span> <span class="badge en">v' + esc(version) + '</span><br>الإدارة التنفيذية للاتصالات وتقنية المعلومات — جامعة سليمان الراجحي</div>' +
+    '<div class="row"><div class="sup">For Support<br><a href="mailto:' + cfg.support + '">' + cfg.support + '</a></div>' +
+    '<a class="itoc" href="' + cfg.formsHub + '" target="_blank" title="ITOC Forms Hub"><img src="' + cfg.logos.itoc + '" alt="ITOC" onerror="this.outerHTML=\'<b>ITOC</b>\'"></a></div></footer>';
+}
+</script>

@@ -1,0 +1,16 @@
+# خطوات التشغيل — v1.0
+
+1. **أنشئ مستودع** `ICTSRU/Clearance` وارفع محتوى هذا المجلد كما هو، وفعّل GitHub Pages من الفرع `main`.
+2. **أنشئ مشروع Apps Script** مستقلاً من https://script.new باسم «منصة إخلاء الطرف».
+3. انسخ ملفات `apps-script/` (Code.gs، وملفات HTML بالأسماء نفسها: Index · Sign · MySig · Denied · Common · Styles)، وفعّل عرض `appsscript.json` من إعدادات المشروع والصق محتواه.
+4. من المحرر شغّل **`setup`** مرة واحدة ووافق على الصلاحيات. ملف البيانات ومجلدات Drive **منشأة مسبقاً** ومعرّفاتها مضبوطة في `CONFIG` داخل `Code.gs`.
+5. شغّل **`installTriggers`** مرة واحدة لتفعيل التذكير اليومي (أو من صفحة الإعدادات في المنصة).
+6. **Deploy → New deployment → Web app**: Execute as = *Me*، Who has access = *Anyone within Sulaiman Al Rajhi University*. انسخ رابط `/exec` وضعه في `index.html` (المتغير `WEB_APP_URL`).
+7. **النشر التلقائي:** أضف الأسرار `CLASPRC_JSON` · `SCRIPT_ID` · `DEPLOYMENT_ID` في المستودع. بعدها كل `push` إلى `main` يرفع رقم الإصدار ويحدّث CHANGELOG وينشر على رابط `/exec` نفسه.
+8. من المنصة ← **الإعدادات ودليل الموقّعين**: أدخل اسم وبريد موقّع كل جهة، والمدير المالي، ومدير الموارد البشرية.
+9. من **المستخدمون والصلاحيات**: أضف موظفي رأس المال البشري بدور **HR**.
+
+## ملاحظات
+- الإرسال من `itoc@sr.edu.sa` يتطلب إضافته كـ «Send mail as» في حساب المالك، وإلا تُرسل الرسائل من حساب المالك.
+- روابط الشعارات في `CONFIG.LOGOS` تشير حالياً إلى `ictsru.github.io/DHO/assets/logos/`. بعد تفعيل Pages للمستودع الجديد يمكن تغييرها إلى `ictsru.github.io/Clearance/assets/logos/`.
+- «المكتبة» غير موجودة في `sru-departments.json` الرسمي، فأُبقيت كما وردت في النموذج الورقي HR03P بوصفها صفاً في جدول الجهات فقط.

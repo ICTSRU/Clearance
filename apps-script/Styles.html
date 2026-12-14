@@ -169,13 +169,18 @@ footer .sup a{color:#bfe6ff}
 .pp-bt{font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:6px}.pp-bt svg{width:15px;height:15px}
 .pp-box ul,.pp-box ol{margin:0;padding-right:20px;line-height:1.9}.pp-box li.h{color:var(--err)}
 .pp-gt{font-weight:700;font-size:12.5px;color:var(--pd);margin:14px 0 6px}
-.grp{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:4px}
-.grp-c{flex:0 0 auto;min-width:150px;background:#fbf9fe;border:1px dashed #c9bde0;border-radius:6px;padding:8px}
+.grp{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;padding-bottom:4px}
+.grp-s{display:flex;align-items:stretch;gap:4px;flex:1 1 auto;min-width:0}.grp-s:has(.grp-c.one){flex:0 1 auto}
+.grp-c{flex:1 1 auto;min-width:130px;background:#fbf9fe;border:1px dashed #c9bde0;border-radius:6px;padding:8px}
+.grp-c.one{flex:0 1 auto}
 .grp-h{font-size:11.5px;font-weight:800;color:var(--p);margin-bottom:6px}.grp-h small{color:var(--mut);font-weight:600}
-.grp-i{background:#fff;border:1px solid var(--bd);border-right:4px solid #ccc;border-radius:4px;padding:5px 8px;margin-bottom:5px;font-size:12px;font-weight:700;display:flex;flex-direction:column}
-.grp-i small{font-weight:500;color:var(--mut);font-size:11px}
+.grp-items{display:flex;flex-wrap:wrap;gap:6px}
+.grp-i{flex:1 1 112px;max-width:230px;min-width:108px;background:#fff;border:1px solid var(--bd);border-right:4px solid #ccc;border-radius:4px;padding:6px 9px;font-size:12px;font-weight:700;display:flex;flex-direction:column;justify-content:center}
+.grp-i small{font-weight:500;color:var(--mut);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gi-ic{display:inline-block;margin-left:5px;font-size:11px}
+.gi-SIGNED .gi-ic{color:var(--ok)}.gi-PENDING .gi-ic{color:var(--warn)}.gi-HOLD .gi-ic{color:var(--err)}
+.grp-a{align-self:center;color:var(--p);font-weight:800;font-size:20px;padding:0 2px}
 .gi-SIGNED{border-right-color:var(--ok)}.gi-PENDING{border-right-color:var(--warn);background:var(--warnl)}.gi-HOLD{border-right-color:var(--err);background:var(--errl)}.gi-WAITING{border-right-color:#c9bde0}
-.grp-a{align-self:center;color:var(--p);font-weight:800;font-size:18px}
 
 /* ===== Sign panel ===== */
 .dec{display:flex;flex-direction:column;gap:8px}

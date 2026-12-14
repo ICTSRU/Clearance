@@ -1,5 +1,9 @@
 # CHANGELOG — منصة إخلاء الطرف (Employee Clearance Platform)
 
+## v1.2 — 2026-12-14
+- اعتماد الشعارات الرسمية المرفقة: شعار الجامعة (logo-sru.png)، شعار الإدارة التنفيذية للاتصالات وتقنية المعلومات (logo-ictd.png)، شعار ITOC (logo-itoc.png مصغّر إلى 520px لتسريع التحميل وتخزينه مؤقتاً في PDF)
+- ربط المنصة ونموذج PDF بالشعارات من مستودع Clearance نفسه (ictsru.github.io/Clearance/assets/logos) بدلاً من DHO
+
 ## v1.1 — 2026-12-14
 - تثبيت رابط تطبيق الويب (/exec) في صفحة الدخول index.html
 - تفعيل النشر التلقائي GitHub → Apps Script (إضافة سير العمل .github/workflows/release.yml و .gitignore) بعد إضافة الأسرار الثلاثة

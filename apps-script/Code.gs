@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -23,9 +23,9 @@ const CONFIG = {
   FORMS_HUB: 'https://ictsru.github.io/ITOC/#forms',
   TZ: 'Asia/Riyadh',
   LOGOS: {
-    sru: 'https://ictsru.github.io/DHO/assets/logos/logo-sru.png',
-    ictd: 'https://ictsru.github.io/DHO/assets/logos/logo-ictd.png',
-    itoc: 'https://ictsru.github.io/DHO/assets/logos/logo-itoc.png'
+    sru: 'https://ictsru.github.io/Clearance/assets/logos/logo-sru.png',
+    ictd: 'https://ictsru.github.io/Clearance/assets/logos/logo-ictd.png',
+    itoc: 'https://ictsru.github.io/Clearance/assets/logos/logo-itoc.png'
   }
 };
 

@@ -1,4 +1,4 @@
-# خطوات التشغيل — v1.1
+# خطوات التشغيل — v1.2
 
 1. **أنشئ مستودع** `ICTSRU/Clearance` وارفع محتوى هذا المجلد كما هو، وفعّل GitHub Pages من الفرع `main`.
 2. **أنشئ مشروع Apps Script** مستقلاً من https://script.new باسم «منصة إخلاء الطرف».
@@ -13,5 +13,5 @@
 
 ## ملاحظات
 - الإرسال من `itoc@sr.edu.sa` يتطلب إضافته كـ «Send mail as» في حساب المالك، وإلا تُرسل الرسائل من حساب المالك.
-- روابط الشعارات في `CONFIG.LOGOS` تشير حالياً إلى `ictsru.github.io/DHO/assets/logos/`. بعد تفعيل Pages للمستودع الجديد يمكن تغييرها إلى `ictsru.github.io/Clearance/assets/logos/`.
+- الشعارات الرسمية الثلاثة (الجامعة · الإدارة التنفيذية للاتصالات وتقنية المعلومات · ITOC) في `assets/logos/`، وتقرأها المنصة ونموذج PDF من `ictsru.github.io/Clearance/assets/logos/` عبر `CONFIG.LOGOS`.
 - «المكتبة» غير موجودة في `sru-departments.json` الرسمي، فأُبقيت كما وردت في النموذج الورقي HR03P بوصفها صفاً في جدول الجهات فقط.

@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.9';
+const APP_VERSION = '2.0';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -400,7 +400,7 @@ function include(f) { return HtmlService.createHtmlOutputFromFile(f).getContent(
 function publicConfig_() {
   return {
     appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
-    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: logoSet_(),
+    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: (function (l) { return { sru: l.sru, ictd: l.ictd, itoc: l.itoc }; })(logoSet_()),
     appUrl: getAppUrl(), switchUrl: switchUrl_()
   };
 }
@@ -1094,92 +1094,106 @@ function writeJson_(id) {
 /** Official logos embedded in the project (Logos.gs, generated from assets/logos) — fallback: GitHub Pages links. */
 function logoSet_() {
   const L = (typeof LOGO_DATA !== 'undefined') ? LOGO_DATA : {};
-  return { sru: L.sru || CONFIG.LOGOS.sru, ictd: L.ictd || CONFIG.LOGOS.ictd, itoc: L.itoc || CONFIG.LOGOS.itoc };
+  return { sru: L.sru || CONFIG.LOGOS.sru, ictd: L.ictd || CONFIG.LOGOS.ictd, itoc: L.itoc || CONFIG.LOGOS.itoc, sideNote: L.sideNote || '' };
 }
 function logos_() { return logoSet_(); }
 
+/** HR03P document — design (A) "Purchase-Requisition style", chosen 2026-12-14. Tables only (safe for the Apps Script PDF converter). */
 function docHtml_(f, forPdf) {
-  const r = f.r, L = logos_(forPdf), display = setting_('SIG_DISPLAY') || 'image';
+  const r = f.r, L = logos_(), display = setting_('SIG_DISPLAY') || 'image';
+  const ORDER = DIRECTORY_SEED.map(function (x) { return x[0]; });
   const S = function (k) { return f.steps.find(function (s) { return s.Key === k; }); };
-  const sigImg = function (s) {
+  const whoOf = function (s) { return s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : '') || String(s.SignedByAccount || '').split('@')[0]; };
+  const stamp = function (s) { return '<div class="est"><b>✔ موقّع إلكترونياً</b><br>' + esc_(whoOf(s)) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></div>'; };
+  const sigCell = function (s) {
     if (!s) return '';
-    if (s.Status === 'SIGNED') {
-      // e-signature stamp beside every signature: ✔ موقّع إلكترونياً · signer name · date & time
-      const who = s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : '') || String(s.SignedByAccount || '').split('@')[0];
-      const stamp = '<span class="ests"><b>✔ موقّع إلكترونياً</b><br>' + esc_(who) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></span>';
-      if (display === 'image' && s.dataUrl) return '<table class="sw"><tr><td class="swi"><img class="si" src="' + s.dataUrl + '"></td><td class="sws">' + stamp + '</td></tr></table>';
-      return stamp;
-    }
+    if (s.Status === 'SIGNED') return (display === 'image' && s.dataUrl ? '<img class="si" src="' + s.dataUrl + '">' : '') + stamp(s);
     if (s.Status === 'NA') return '<span class="na">—</span>';
     if (s.Status === 'HOLD') return '<span class="hold">معلّق</span>';
     if (s.Status === 'PENDING') return '<span class="pend">بانتظار التوقيع</span>';
-    return '';
+    return '<span class="na">في الانتظار</span>';
   };
-  const dateOf = function (s) { return s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? '<br><small>' + hijri_(s.SignedAt) + '</small>' : '') : ''; };
-  const deptRows = f.steps.filter(function (s) { return s.Phase === 'DEPT'; }).sort(function (a, b) {
-    const o = DIRECTORY_SEED.map(function (x) { return x[0]; }); return o.indexOf(a.Key) - o.indexOf(b.Key);
-  }).map(function (s) {
-    let rem = '';
-    if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
-    else {
-      rem = esc_(s.Remarks || '').replace(/\n/g, '<br>');
-      if (s.Status === 'SIGNED' && !rem) rem = 'لا توجد ملاحظات — تم الإخلاء';
-      if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
-      if (s.SignerName && s.Status !== 'WAITING') rem += '<div class="who">' + esc_(s.SignerName) + (s.SignerTitle ? ' — ' + esc_(s.SignerTitle) : '') + '</div>';
-    }
-    return '<tr><th class="dl">' + esc_(s.LabelAr) + '<br><span class="en sub">' + esc_(s.LabelEn) + '</span></th><td class="rm">' + rem + '</td><td class="dt">' + dateOf(s) + '</td><td class="sg">' + sigImg(s) + '</td></tr>';
-  }).join('');
-  const finRow = function (k, labelAr, labelEn, nameVal) {
-    const s = S(k);
-    return '<tr><th class="dl">' + labelAr + '<br><span class="en sub">' + labelEn + '</span></th><td class="v">' + esc_(nameVal || (s && s.SignerName) || '') +
-      '</td><th class="lb">التوقيع<br><span class="en sub">SIGNATURE</span></th><td class="sg">' + sigImg(s) + '</td><th class="lb">التاريخ<br><span class="en sub">Date</span></th><td class="dt">' + dateOf(s) + '</td></tr>';
+  const dateCell = function (s) { return s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? '<small>' + hijri_(s.SignedAt) + '</small>' : '') : ''; };
+  const modeShort = (MODE_AR[r.Mode] || '').split(' — ')[0];
+  const deptRows = f.steps.filter(function (s) { return s.Phase === 'DEPT'; })
+    .sort(function (a, b) { return ORDER.indexOf(a.Key) - ORDER.indexOf(b.Key); })
+    .map(function (s, i) {
+      let rem;
+      if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
+      else {
+        rem = esc_(s.Remarks || '').replace(/\n/g, '<br>');
+        if (s.Status === 'SIGNED' && !rem) rem = 'لا توجد ملاحظات — تم الإخلاء';
+        if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
+      }
+      const signer = s.Status === 'NA' ? '<span class="na">—</span>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : '');
+      return '<tr><td class="num">' + (i + 1) + '</td><td class="nm">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
+        '</td><td class="nm">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
+    }).join('');
+  const fin = ['EMPLOYEE', 'FINANCE_MANAGER', 'HR_MANAGER'].map(S);
+  const finName = function (s) {
+    if (!s) return '';
+    if (s.Status === 'NA') return '<span class="na">غير مطلوب</span>';
+    const nm = s.Key === 'EMPLOYEE' ? r.EmpName : s.SignerName;
+    const ti = s.Key === 'EMPLOYEE' ? r.JobTitle : s.SignerTitle;
+    return esc_(nm || '') + (ti ? '<small>' + esc_(ti) + '</small>' : '');
   };
   const reasonTxt = r.Reason + (r.ReasonDetails ? ' — ' + r.ReasonDetails : '');
+  const deptTxt = r.Dept + (r.Section && r.Section !== r.Dept ? ' — ' + r.Section : '');
   const verif = f.steps.filter(function (s) { return s.Status === 'SIGNED'; }).map(function (s) {
-    return '<tr><td>' + esc_(s.LabelAr) + '</td><td>' + esc_(s.SignerName || '') + '</td><td class="en">' + esc_(s.SignedByAccount) + '</td><td class="en">' + fmtDT_(s.SignedAt) +
+    return '<tr><td>' + esc_(s.LabelAr) + '</td><td>' + esc_(whoOf(s)) + '</td><td class="en">' + esc_(s.SignedByAccount) + '</td><td class="en">' + fmtDT_(s.SignedAt) +
       '</td><td>' + esc_(METHOD_AR[s.Method] || s.Method) + '</td><td class="en hash">' + esc_(String(s.Hash || '').slice(0, 20)) + '…</td></tr>';
   }).join('');
-  const fonts = forPdf ? '' : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">';
   const statusTxt = REQ_STATUS_AR[r.Status] || r.Status;
-  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' + fonts + '<style>' +
-    '@page{size:A4;margin:12mm}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#000;font-size:11px;margin:0;padding:10px}' +
-    'table{width:100%;border-collapse:collapse}td,th{border:1px solid #555;padding:4px 6px;vertical-align:middle}' +
-    '.hd td{text-align:center;font-weight:700}.hd img{height:46px}.hd .lab{font-size:10px;color:#333;font-weight:600}' +
-    'h1{font-size:15px;text-align:center;margin:12px 0 6px}h1 .en{font-size:12px}' +
-    '.kv th{background:#e9e4f1;width:18%;font-weight:700;text-align:center;font-size:10.5px}.kv td{color:#0a6eaa;font-weight:700;text-align:center;width:32%}' +
-    '.sub{font-size:9px;font-weight:600;color:#333}.en{direction:ltr;unicode-bidi:isolate}' +
-    '.box{margin-top:8px}.box th{background:#e9e4f1;width:22%}.box td{color:#0a6eaa;font-weight:700;text-align:center}' +
-    '.dp{margin-top:8px}.dp thead th{background:#e9e4f1;text-align:center}.dp .dl{background:#f4f1f8;width:17%;text-align:center}' +
-    '.dp .rm{color:#0a6eaa;font-weight:600;text-align:right;line-height:1.6}.dp .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
-    '.dp .sg{width:30%;text-align:center;height:50px}.fn .sg{width:30%;text-align:center;height:50px}.si{max-height:40px;max-width:118px}' +
-    '.sw{width:100%;border-collapse:collapse}.sw td{border:none;padding:0 2px;vertical-align:middle}.swi{text-align:center}.sws{width:1%;white-space:nowrap}' +
-    '.ests{display:inline-block;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:5px;padding:2px 7px;font-size:8.5px;line-height:1.5;text-align:right;white-space:nowrap;font-weight:600}.ests b{color:#2e7d32;font-weight:800}' +
-    '.who{color:#555;font-size:9.5px;font-weight:600;margin-top:2px}.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
-    '.stamp{border:2px solid #0a6eaa;color:#0a6eaa;padding:2px 8px;border-radius:4px;font-weight:700;font-size:10px}' +
-    '.fn{margin-top:10px}.fn .dl{background:#f4f1f8;width:17%;text-align:center}.fn .lb{background:#e9e4f1;width:8%;text-align:center}.fn .v{color:#0a6eaa;font-weight:700;text-align:center}.fn .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
-    '.meta{display:flex;justify-content:space-between;font-size:10px;margin:6px 0;color:#333}.meta b{color:#0a6eaa}' +
-    '.vf{margin-top:12px;font-size:9.5px}.vf th{background:#f4f1f8}.vf td{color:#333}.hash{font-family:monospace;font-size:8.5px}' +
-    '.foot{margin-top:10px;border-top:1px solid #aaa;padding-top:5px;font-size:9px;color:#555;display:flex;justify-content:space-between;align-items:center}' +
-    '</style></head><body>' +
-    '<table class="hd"><tr><td rowspan="2" style="width:28%">' + (L.sru ? '<img src="' + L.sru + '">' : 'جامعة سليمان الراجحي') + '</td>' +
-    '<td colspan="3" style="font-size:13px">العنوان: نموذج إخلاء طرف</td><td rowspan="2" style="width:9%;font-size:13px" class="en">' + esc_(r.FormRef || setting_('FORM_REF') || 'HR03P') + '</td></tr>' +
-    '<tr><td><div class="lab">تاريخ السريان:</div><span class="en">' + esc_(setting_('FORM_EFFECTIVE') || '') + '</span></td><td><div class="lab">استحقاق المراجعة:</div>' + esc_(setting_('FORM_REVIEW') || '') +
-    '</td><td><div class="lab">رقم التعديل</div>' + esc_(setting_('FORM_REVISION') || '') + '<div class="lab" style="margin-top:3px">يتم التطبيق على:</div><span style="font-size:9.5px">' + esc_(setting_('FORM_SCOPE') || '') + '</span></td></tr></table>' +
-    '<h1>نموذج إخلاء طرف &nbsp;<span class="en">Clearance Form</span></h1>' +
-    '<div class="meta"><span>رقم الطلب: <b class="en">' + esc_(r.ReqID) + '</b></span><span>الحالة: <b>' + statusTxt + '</b></span><span>مسار التوقيع: <b>' + esc_(MODE_AR[r.Mode] || '') + '</b></span><span>أُنشئ: <b class="en">' + fmtDT_(r.CreatedAt) + '</b></span></div>' +
-    '<table class="kv">' +
-    '<tr><th>الاسم<br><span class="en sub">NAME</span></th><td>' + esc_(r.EmpName) + '</td><th>تاريخ التعيين<br><span class="en sub">JOINING DATE</span></th><td class="en">' + esc_(d10_(r.JoiningDate)) + '</td></tr>' +
-    '<tr><th>الإدارة<br><span class="en sub">DEPT</span></th><td>' + esc_(r.Dept) + '</td><th>القسم<br><span class="en sub">SECTION</span></th><td>' + esc_(r.Section) + '</td></tr>' +
-    '<tr><th>الوظيفة<br><span class="en sub">JOB TITLE</span></th><td>' + esc_(r.JobTitle) + '</td><th>الرقم الوظيفي<br><span class="en sub">EMP NO</span></th><td class="en">' + esc_(r.EmpNo) + '</td></tr>' +
-    '<tr><th>تاريخ البدء بإخلاء الطرف<br><span class="en sub">CLEARANCE START DATE</span></th><td class="en">' + esc_(d10_(r.ClearanceStartDate)) + '</td><th>تاريخ آخر يوم عمل<br><span class="en sub">LAST WORK DAY</span></th><td class="en">' + esc_(d10_(r.LastWorkDay)) + '</td></tr></table>' +
-    '<table class="box"><tr><th>سبب ترك العمل<br><span class="sub">(استقالة، إنهاء عقد العمل)</span></th><td>' + esc_(reasonTxt) + '</td><th class="en" style="width:22%">Reason of leaving<br><span class="sub">(Resignation, end contract)</span></th></tr></table>' +
-    '<table class="box"><tr><th>إسم القائم بالإعمال</th><td>' + esc_(r.ActingEmployee || '—') + '</td><th class="en" style="width:22%">Acting employee</th></tr></table>' +
-    '<table class="dp"><thead><tr><th>الإدارة<br><span class="en sub">Dept</span></th><th>ملاحظات<br><span class="en sub">Remarks</span></th><th>التاريخ<br><span class="en sub">Date</span></th><th>التوقيع<br><span class="en sub">Signature</span></th></tr></thead><tbody>' + deptRows + '</tbody></table>' +
-    '<table class="fn">' + finRow('EMPLOYEE', 'إسم الموظف', 'Employee\'s Name', r.EmpName) + finRow('FINANCE_MANAGER', 'المدير المالي', 'Finance Manager') + finRow('HR_MANAGER', 'مدير الموارد البشرية', 'HR Manager') + '</table>' +
-    (verif ? '<table class="vf"><tr><th colspan="6" style="text-align:right">سجل التوثيق الإلكتروني — Electronic signature log</th></tr><tr><th>الجهة</th><th>الموقّع</th><th>الحساب الجامعي</th><th>الوقت</th><th>الطريقة</th><th>بصمة SHA-256</th></tr>' + verif + '</table>' : '') +
-    (r.HRNotes ? '<div style="margin-top:8px;font-size:10px"><b>ملاحظات رأس المال البشري:</b> ' + esc_(r.HRNotes) + '</div>' : '') +
-    '<div class="foot"><span>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</span><span>وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني وبصمة SHA-256</span></div>' +
-    '</body></html>';
+  const fonts = forPdf ? '' : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">';
+  const css =
+    '@page{size:A4;margin:10mm}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#111;font-size:10.5px;margin:0;padding:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    'table{width:100%;border-collapse:collapse}.en{direction:ltr;unicode-bidi:isolate}small{display:block;font-weight:500;color:#666;font-size:8.5px}' +
+    '.pg>tbody>tr>td{vertical-align:top;border:none;padding:0}.side{width:18px;text-align:center;vertical-align:middle!important;border-left:1px dashed #bbb!important}.side img{width:15px}.main{padding-right:8px!important}' +
+    '.top td{border:none;vertical-align:middle;padding:0}.top img{height:44px}.tt{text-align:left;font-size:21px;font-weight:800;direction:ltr}.tt span{display:block;font-size:15px;color:#3a1464;direction:rtl;text-align:left}' +
+    '.hdr{margin-top:8px}.hdr td{border:1px solid #555;padding:4px 8px}' +
+    '.serial{background:#f7f1c9;width:31%;text-align:center;vertical-align:middle}.serial .k{font-weight:700;font-size:10.5px}.serial .v{font-weight:800;font-size:13px;margin:2px 0 5px}' +
+    '.serial .s{font-size:9px;color:#a33;font-weight:600}.serial .st{margin-top:4px;font-size:9.5px;font-weight:800;color:#1e7a3c}' +
+    '.lbE{direction:ltr;text-align:left;font-weight:600;width:17%}.lbA{text-align:right;font-weight:600;width:16%}.val{font-weight:800;text-align:center}' +
+    '.band{margin-top:9px}.band th,.band td{border:1px solid #555;padding:4px 6px}.cap{font-size:11.5px;font-weight:800}' +
+    '.blue .cap{background:#b4c7e7}.green .cap{background:#a9d08e}.grey .cap{background:#d9d9d9}' +
+    '.sub th{font-size:9.5px;font-weight:700;padding:3px;line-height:1.25}.blue .sub th{background:#dde6f3}.green .sub th{background:#e2efda}.grey .sub th{background:#f2f2f2}' +
+    '.lb2{background:#f2f2f2;font-weight:600;width:20%}' +
+    '.num{width:4%;text-align:center}.nm{text-align:center;font-weight:700;width:16%}.rm{color:#0a4d80;font-weight:600;line-height:1.55}' +
+    '.dt{text-align:center;width:12%;font-weight:700}.sg{width:22%;text-align:center;padding:3px!important}' +
+    '.si{max-height:38px;max-width:120px;display:block;margin:0 auto}' +
+    '.est{display:inline-block;margin-top:2px;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:4px;padding:1px 6px;font-size:7.5px;line-height:1.45;font-weight:600}.est b{color:#2e7d32;font-weight:800}' +
+    '.fin td{text-align:center;vertical-align:middle}.fin .lbl{background:#f2f2f2;font-weight:800;width:16%}.fin .who{font-weight:800}' +
+    '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
+    '.vf td,.vf th{font-size:8.5px;padding:2px 5px}.vf td{color:#333}.hash{font-family:monospace;font-size:8px}' +
+    '.foot{margin-top:8px;border-top:1px solid #999}.foot td{border:none;font-size:8.5px;color:#555;padding:4px 0 0}';
+  const main =
+    '<table class="top"><tr><td>' + (L.sru ? '<img src="' + L.sru + '">' : '<b>جامعة سليمان الراجحي</b>') + '</td><td class="tt">Clearance Form<span>نموذج إخلاء طرف</span></td></tr></table>' +
+    '<table class="hdr">' +
+    '<tr><td class="serial" rowspan="4"><div class="k">رقم الطلب · <span class="en">Request No.</span></div><div class="v en">' + esc_(r.ReqID) + '</div>' +
+      '<div class="k">رمز النموذج: <span class="en">' + esc_(r.FormRef || setting_('FORM_REF') || 'HR03P') + '</span> · رقم التعديل ' + esc_(setting_('FORM_REVISION') || '') + '</div>' +
+      '<div class="s">تاريخ السريان <span class="en">' + esc_(setting_('FORM_EFFECTIVE') || '') + '</span> · المراجعة ' + esc_(setting_('FORM_REVIEW') || '') + '</div>' +
+      '<div class="st"' + (r.Status === 'COMPLETED' ? '' : ' style="color:#b26b00"') + '>' + esc_(statusTxt) + '</div></td>' +
+      '<td class="lbE">Employee Name:</td><td class="val">' + esc_(r.EmpName) + '</td><td class="lbA">اسم الموظف</td></tr>' +
+    '<tr><td class="lbE">Emp No. / Job Title:</td><td class="val"><span class="en">' + esc_(r.EmpNo) + '</span> — ' + esc_(r.JobTitle) + '</td><td class="lbA">الرقم الوظيفي / الوظيفة</td></tr>' +
+    '<tr><td class="lbE">Dept / Section:</td><td class="val">' + esc_(deptTxt) + '</td><td class="lbA">الإدارة / القسم</td></tr>' +
+    '<tr><td class="lbE">Joining Date:</td><td class="val en">' + esc_(d10_(r.JoiningDate)) + '</td><td class="lbA">تاريخ التعيين</td></tr></table>' +
+    '<table class="band blue"><tr><th class="cap" colspan="4">بيانات ترك العمل / <span class="en">Leaving Details</span></th></tr>' +
+    '<tr><td class="lb2">تاريخ البدء بإخلاء الطرف</td><td class="val en">' + esc_(d10_(r.ClearanceStartDate)) + '</td><td class="lb2">تاريخ آخر يوم عمل</td><td class="val en">' + esc_(d10_(r.LastWorkDay)) + '</td></tr>' +
+    '<tr><td class="lb2">سبب ترك العمل</td><td class="val">' + esc_(reasonTxt) + '</td><td class="lb2">القائم بالأعمال</td><td class="val">' + esc_(r.ActingEmployee || '—') + '</td></tr></table>' +
+    '<table class="band green"><tr><th class="cap" colspan="6">إخلاء طرف الجهات / <span class="en">Departments Clearance</span> — مسار ' + esc_(modeShort) + '</th></tr>' +
+    '<tr class="sub"><th>م</th><th>الإدارة<br><span class="en">Dept</span></th><th>ملاحظات<br><span class="en">Remarks</span></th><th>الموقّع<br><span class="en">Signer</span></th><th>التاريخ<br><span class="en">Date</span></th><th>التوقيع<br><span class="en">Signature</span></th></tr>' + deptRows + '</table>' +
+    '<table class="band blue fin"><tr><th class="cap" colspan="4">الاعتماد النهائي / <span class="en">Final Approval</span></th></tr>' +
+    '<tr class="sub"><th style="width:16%"></th><th>الموظف<br><span class="en">Employee</span></th><th>المدير المالي<br><span class="en">Finance Manager</span></th><th>مدير الموارد البشرية<br><span class="en">HR Manager</span></th></tr>' +
+    '<tr><td class="lbl">الاسم</td>' + fin.map(function (s) { return '<td class="who">' + finName(s) + '</td>'; }).join('') + '</tr>' +
+    '<tr><td class="lbl">التوقيع</td>' + fin.map(function (s) { return '<td class="sg">' + sigCell(s) + '</td>'; }).join('') + '</tr>' +
+    '<tr><td class="lbl">التاريخ</td>' + fin.map(function (s) { return '<td class="dt">' + dateCell(s) + '</td>'; }).join('') + '</tr></table>' +
+    (r.HRNotes ? '<table class="band grey"><tr><th class="cap" style="text-align:right">ملاحظات رأس المال البشري</th></tr><tr><td>' + esc_(r.HRNotes) + '</td></tr></table>' : '') +
+    (verif ? '<table class="band grey vf"><tr><th class="cap" colspan="6">سجل التوثيق الإلكتروني / <span class="en">Electronic signature log</span></th></tr>' +
+      '<tr class="sub"><th>الجهة</th><th>الموقّع</th><th>الحساب الجامعي</th><th>الوقت</th><th>الطريقة</th><th>بصمة SHA-256</th></tr>' + verif + '</table>' : '') +
+    '<table class="foot"><tr><td>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</td><td style="text-align:center">الحالة: ' + esc_(statusTxt) +
+    '</td><td style="text-align:left">وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني وبصمة SHA-256</td></tr></table>';
+  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' + fonts + '<style>' + css + '</style></head><body>' +
+    '<table class="pg"><tr><td class="side">' + (L.sideNote ? '<img src="' + L.sideNote + '" alt="">' : '') + '</td><td class="main">' + main + '</td></tr></table></body></html>';
 }
 
 /* ============================ Saved signatures ("توقيعي") — PIN-protected & encrypted ============================

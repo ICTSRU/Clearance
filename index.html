@@ -17,6 +17,10 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:30px 
 .card p{color:var(--mut);line-height:1.9;font-size:14px}
 .btn{display:inline-flex;gap:10px;align-items:center;justify-content:center;background:var(--p);color:#fff;text-decoration:none;border-radius:4px;padding:12px 22px;font-weight:700;margin-top:10px;width:100%}
 .btn:hover{background:var(--pd)}
+.btn.ghost{background:#fff;color:var(--p);border:1px solid var(--p);font-weight:600}.btn.ghost:hover{background:#f0ebf8}
+.hint{font-size:12px!important;margin-top:14px}
+.spin{width:46px;height:46px;margin:0 auto 10px;border:4px solid #f0ebf8;border-top-color:var(--p);border-radius:50%;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
 .dom{direction:ltr;unicode-bidi:isolate;font-weight:700;color:var(--b)}
 footer{background:linear-gradient(110deg,#3a1464,#2e2a80);color:#e7e0f4;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;font-size:12px;gap:10px;flex-wrap:wrap}
 footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display:block}.badge{background:rgba(255,255,255,.18);border-radius:20px;padding:2px 10px;font-weight:700}
@@ -28,21 +32,35 @@ footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display
 <div class="rule"></div>
 <main>
   <div class="card">
-    <div style="font-size:40px">📝✍️</div>
+    <div class="spin" aria-hidden="true"></div>
     <h1>منصة إخلاء الطرف</h1>
-    <p>نموذج إخلاء الطرف HR03P بتوقيعات إلكترونية متوازية أو متتالية للجهات.<br>تسجيل الدخول يتم بالبريد الجامعي فقط <span class="dom">@sr.edu.sa</span><br>ستنتقل الآن إلى صفحة دخول Google.</p>
-    <a class="btn" id="go" href="#">تسجيل الدخول بحساب الجامعة</a>
+    <p id="msg">جارٍ الدخول تلقائياً بحسابك الجامعي المفتوح في المتصفح…</p>
+    <a class="btn" id="go" href="#">الدخول الآن</a>
+    <a class="btn ghost" id="sw" href="#">الدخول بحساب جامعي آخر</a>
+    <p class="hint">الدخول متاح لحسابات <span class="dom">@sr.edu.sa</span> فقط. إن لم تكن مسجّلاً في المتصفح فستظهر صفحة دخول Google مرة واحدة.</p>
   </div>
 </main>
 <footer>
-  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v1.2</span></div>
+  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v1.3</span></div>
   <div style="display:flex;gap:12px;align-items:center"><div class="sup">For Support<br><a href="mailto:itoc@sr.edu.sa">itoc@sr.edu.sa</a></div>
   <a href="https://ictsru.github.io/ITOC/#forms"><img src="assets/logos/logo-itoc.png" alt="ITOC"></a></div>
 </footer>
 <script>
 /* رابط تطبيق الويب المنشور (Apps Script /exec) */
 const WEB_APP_URL = 'https://script.google.com/a/macros/sr.edu.sa/s/AKfycbxPc4uNfyRH4PsY0U488etQO8f0V2_yG7IwihQYgp-2N-Lum6qj2bSZ7uAXxYgFFFQ/exec';
-document.getElementById('go').href = 'https://accounts.google.com/AccountChooser?hd=sr.edu.sa&continue=' + encodeURIComponent(WEB_APP_URL);
+/* الدخول التلقائي: تُمرَّر معاملات الرابط كما هي (?sign= · ?req= · ?page=) إلى المنصة.
+   ?switch=1 يعرض اختيار الحساب بدلاً من الدخول التلقائي. */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const wantSwitch = q.has('switch'); q.delete('switch');
+  const target = WEB_APP_URL + (q.toString() ? '?' + q.toString() : '');
+  const chooser = 'https://accounts.google.com/AccountChooser?hd=sr.edu.sa&continue=' + encodeURIComponent(target);
+  document.getElementById('go').href = target;
+  document.getElementById('sw').href = chooser;
+  if (wantSwitch) { document.getElementById('msg').textContent = 'اختر حسابك الجامعي للمتابعة.'; location.replace(chooser); return; }
+  setTimeout(function () { location.replace(target); }, 350);
+})();
 </script>
+<noscript><p style="text-align:center"><a href="https://script.google.com/a/macros/sr.edu.sa/s/AKfycbxPc4uNfyRH4PsY0U488etQO8f0V2_yG7IwihQYgp-2N-Lum6qj2bSZ7uAXxYgFFFQ/exec">الدخول إلى المنصة</a></p></noscript>
 </body>
 </html>

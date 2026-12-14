@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -394,11 +394,14 @@ function page_(file, data, title) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 function getAppUrl() { return ScriptApp.getService().getUrl(); }
+/** Google account chooser limited to the university domain, returning to the platform. */
+function switchUrl_() { return 'https://accounts.google.com/AccountChooser?hd=' + CONFIG.DOMAIN + '&continue=' + encodeURIComponent(getAppUrl()); }
 function include(f) { return HtmlService.createHtmlOutputFromFile(f).getContent(); }
 function publicConfig_() {
   return {
     appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
-    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: CONFIG.LOGOS
+    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: CONFIG.LOGOS,
+    appUrl: getAppUrl(), switchUrl: switchUrl_()
   };
 }
 

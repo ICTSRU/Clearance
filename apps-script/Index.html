@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#hdr').innerHTML = brandHeader(BOOT.config);
   $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
   $('#verBadge').textContent = 'v' + BOOT.version;
-  $('#userChip').textContent = (BOOT.name || '') + ' · ' + BOOT.email;
+  $('#userChip').innerHTML = '✔ ' + esc((BOOT.name || '') + ' · ' + BOOT.email) + ' · <a href="' + esc(BOOT.config.switchUrl) + '" target="_top" style="color:#bfe6ff">تبديل الحساب</a>';
   busy(true, 'جارٍ تحميل المنصة…');
   try { B = await api('getBootstrap'); } catch (e) { busy(false); return toast(e.message, 'err'); }
   busy(false);

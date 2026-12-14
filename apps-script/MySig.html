@@ -16,32 +16,84 @@
 <main>
   <div class="row no-print" style="margin-bottom:12px"><a class="btn ghost sm" id="back" target="_top">→ رجوع إلى الصفحة الرئيسية</a><span class="spacer"></span></div>
   <div class="two">
-    <div class="card"><h3>توقيعي المحفوظ</h3><div id="view"><div class="empty">جارٍ التحميل…</div></div></div>
-    <div class="card"><h3>رسم أو رفع التوقيع</h3><div id="sg"></div>
-      <div class="row" style="margin-top:12px"><span class="hint">يُحفظ في مجلد المنصة المحمي، ولا يُستخدم إلا عند توقيعك أنت بحسابك الجامعي.</span><span class="spacer"></span>
-        <button class="btn" id="save">حفظ التوقيع</button></div></div>
+    <div class="card"><h3>🔒 توقيعي المحفوظ</h3><div id="view"><div class="empty">جارٍ التحميل…</div></div></div>
+    <div class="card"><h3 id="sgTitle">رسم أو رفع التوقيع</h3><div id="sg"></div>
+      <div class="pinbox" style="margin-top:12px">
+        <div class="pin-h">🔑 كلمة سر التوقيع <span class="rq">*</span></div>
+        <div class="hint">مطلوبة لحفظ التوقيع، وتُطلب كل مرة تستخدمه أو تعرضه. من 4 إلى 12 خانة (أرقام أو حروف) — تجنّب 1234 والخانات المكررة.</div>
+        <div class="pinf">
+          <div class="f hidden" id="curWrap"><label>كلمة السر الحالية <span class="hint">(لاستبدال التوقيع)</span></label><input type="password" id="pinCur" class="en" maxlength="12" autocomplete="off"></div>
+          <div class="f"><label>كلمة السر</label><input type="password" id="pin1" class="en" maxlength="12" autocomplete="new-password"></div>
+          <div class="f"><label>تأكيد كلمة السر</label><input type="password" id="pin2" class="en" maxlength="12" autocomplete="new-password"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px"><span class="hint">يُحفظ مشفّراً في مجلد المنصة المحمي، ولا يُستخدم إلا بحسابك الجامعي وكلمة السر.</span><span class="spacer"></span>
+        <button class="btn" id="save">🔒 حفظ التوقيع بكلمة سر</button></div></div>
   </div>
 </main>
 <div id="ftr"></div>
 <?!= include('Common'); ?>
 <script>
-let SAVED = '';
+let INFO = { has: false, protected: false, lockedMin: 0 };
 $('#hdr').innerHTML = brandHeader(BOOT.config);
 $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
 $('#verBadge').textContent = 'v' + BOOT.version;
 $('#userChip').innerHTML = '✔ ' + esc((BOOT.name ? BOOT.name + ' · ' : '') + BOOT.email) + ' · <a href="' + esc(BOOT.config.switchUrl) + '" target="_top" style="color:#bfe6ff">تبديل الحساب</a>';
 $('#homeTop').href = $('#back').href = BOOT.config.appUrl;
-const box = SigBox($('#sg'), { title: 'توقيعي', me: BOOT.email, allowRemote: false, offerSave: false, drawLabel: 'رسم التوقيع', savedUrl: () => '', getSigner: () => ({ email: BOOT.email }) });
+const box = SigBox($('#sg'), { title: 'توقيعي', me: BOOT.email, allowRemote: false, drawLabel: 'رسم التوقيع', saved: () => ({}), getSigner: () => ({ email: BOOT.email }) });
+const pinField = (id, ph) => '<input type="password" id="' + id + '" class="en" maxlength="12" autocomplete="off" placeholder="' + ph + '">';
+let hideTimer = null;
 function render() {
-  $('#view').innerHTML = SAVED ? '<img src="' + SAVED + '" style="max-width:100%;max-height:170px;border:1px solid var(--bd);border-radius:4px;padding:8px;background:#fff"><div class="row" style="margin-top:10px"><span class="hint" style="color:var(--ok)">✔ توقيعك محفوظ — اختر «استخدام توقيعي المحفوظ» عند التوقيع.</span><span class="spacer"></span><button class="btn red sm" id="del">حذف التوقيع</button></div>'
-    : '<div class="empty">لا يوجد توقيع محفوظ بعد — ارسمه أو ارفع صورته ثم اضغط «حفظ التوقيع».</div>';
-  if ($('#del')) $('#del').onclick = async () => { if (!confirm('حذف التوقيع المحفوظ؟')) return; busy(true); try { await api('deleteMySignature'); SAVED = ''; render(); toast('تم الحذف', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false); };
+  const V = $('#view');
+  $('#curWrap').classList.toggle('hidden', !(INFO.has && INFO.protected));
+  $('#sgTitle').textContent = INFO.has ? 'استبدال التوقيع المحفوظ' : 'رسم أو رفع التوقيع';
+  if (!INFO.has) { V.innerHTML = '<div class="empty">لا يوجد توقيع محفوظ بعد — ارسمه أو ارفع صورته، وحدد كلمة سر، ثم اضغط «حفظ التوقيع بكلمة سر».</div>'; return; }
+  if (!INFO.protected) {
+    V.innerHTML = '<div class="ackbox" style="margin-top:0;border-color:var(--warn);background:var(--warnl)">⚠️ <b>توقيعك المحفوظ غير محمي بكلمة سر.</b> لن يُستخدم في أي توقيع حتى تعيّن له كلمة سر، وسيُشفَّر عند ذلك.</div>' +
+      '<div class="pinf">' + '<div class="f"><label>كلمة السر</label>' + pinField('pp1', '') + '</div><div class="f"><label>تأكيد كلمة السر</label>' + pinField('pp2', '') + '</div></div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" id="protect">🔒 حماية التوقيع بكلمة سر</button><span class="spacer"></span><button class="btn red sm" id="del">حذف التوقيع</button></div>';
+    $('#protect').onclick = () => run(() => api('protectMySignature', $('#pp1').value, $('#pp2').value), 'تمت حماية توقيعك بكلمة سر وتشفيره');
+    bindDel(); return;
+  }
+  V.innerHTML = '<div class="lockcard" id="lc"><div class="ic">🔒</div><b>توقيعك محفوظ ومشفّر ومحمي بكلمة سر</b>' +
+    (INFO.lockedMin ? '<div class="hint" style="color:var(--err)">⛔ مقفل مؤقتاً بسبب محاولات خاطئة — حاول بعد ' + INFO.lockedMin + ' دقيقة</div>'
+      : '<div class="row" style="justify-content:center">' + pinField('pv', 'كلمة السر') + '<button class="btn ghost sm" id="show">عرض التوقيع</button></div>') +
+    '<div class="hint">آخر تعيين لكلمة السر: <span class="en">' + esc(dt16(INFO.pinSetAt)) + '</span></div></div>' +
+    '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--p)">🔑 تغيير كلمة السر</summary><div class="pinf">' +
+    '<div class="f"><label>كلمة السر الحالية</label>' + pinField('cp0', '') + '</div><div class="f"><label>كلمة السر الجديدة</label>' + pinField('cp1', '') + '</div><div class="f"><label>تأكيد الجديدة</label>' + pinField('cp2', '') + '</div></div>' +
+    '<div class="row" style="margin-top:8px"><span class="spacer"></span><button class="btn sm" id="chg">حفظ كلمة السر الجديدة</button></div></details>' +
+    '<div class="row" style="margin-top:12px"><span class="hint">نسيت كلمة السر؟ احذف التوقيع المحفوظ واحفظ توقيعاً جديداً بكلمة سر جديدة.</span><span class="spacer"></span><button class="btn red sm" id="del">حذف التوقيع</button></div>';
+  if ($('#show')) $('#show').onclick = async () => {
+    try {
+      busy(true, 'جارٍ التحقق…'); const url = await api('viewMySignature', $('#pv').value); busy(false);
+      $('#pv').value = '';
+      $('#lc').innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:170px;border:1px solid var(--bd);border-radius:4px;padding:8px;background:#fff"><div class="hint">يُخفى تلقائياً بعد 20 ثانية</div><button class="btn ghost sm" id="hide">إخفاء</button>';
+      clearTimeout(hideTimer); hideTimer = setTimeout(render, 20000); $('#hide').onclick = () => { clearTimeout(hideTimer); render(); };
+    } catch (e) { busy(false); $('#pv').value = ''; toast(e.message, 'err'); refreshInfo(); }
+  };
+  $('#chg').onclick = () => run(() => api('changeMyPin', $('#cp0').value, $('#cp1').value, $('#cp2').value), 'تم تغيير كلمة السر');
+  bindDel();
 }
-api('getMySignature').then(r => { SAVED = r.saved || ''; render(); }).catch(e => toast(e.message, 'err'));
+function bindDel() {
+  $('#del').onclick = () => { if (!confirm('حذف التوقيع المحفوظ نهائياً؟')) return; run(() => api('deleteMySignature'), 'تم حذف التوقيع المحفوظ'); };
+}
+async function run(fn, ok) {
+  try { busy(true); INFO = await fn(); busy(false); toast(ok, 'ok'); render(); }
+  catch (e) { busy(false); toast(e.message, 'err'); $$('input[type=password]').forEach(x => x.value = ''); refreshInfo(); }
+}
+function refreshInfo() { api('getMySignature').then(r => { INFO = r; render(); }).catch(e => toast(e.message, 'err')); }
+refreshInfo();
 $('#save').onclick = async () => {
-  try { const v = box.value(); busy(true, 'جارٍ حفظ التوقيع…'); SAVED = await api('saveMySignature', v.dataUrl); box.reset(); render(); toast('تم حفظ توقيعك — يمكنك الرجوع إلى الصفحة الرئيسية', 'ok'); }
-  catch (e) { toast(e.message, 'err'); }
-  busy(false);
+  try {
+    const v = box.value();
+    const p1 = $('#pin1').value, p2 = $('#pin2').value;
+    if (!p1) throw new Error('حدد كلمة سر للتوقيع');
+    if (p1 !== p2) throw new Error('كلمة السر وتأكيدها غير متطابقين');
+    busy(true, 'جارٍ تشفير التوقيع وحفظه…');
+    INFO = await api('saveMySignature', v.dataUrl, p1, p2, $('#pinCur').value);
+    busy(false); box.reset(); ['#pin1', '#pin2', '#pinCur'].forEach(x => $(x).value = ''); render();
+    toast('تم حفظ توقيعك مشفّراً ومحمياً بكلمة سر — يمكنك الرجوع إلى الصفحة الرئيسية', 'ok');
+  } catch (e) { busy(false); toast(e.message, 'err'); ['#pin1', '#pin2', '#pinCur'].forEach(x => $(x).value = ''); }
 };
 </script>
 </body>

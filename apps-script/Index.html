@@ -314,7 +314,7 @@ function renderReq() {
     SignPanel(d, st, {
       me: meEmail(), saved: B.saved, quick: CUR.quick[st.Key] || [], button: 'اعتماد',
       submit: a => api('signStep', st.StepID, a),
-      done: async (res, a) => { CUR = res; if (a.saveAsMine) { try { B.saved = (await api('getMySignature')).saved; } catch (e) { } } renderReq(); loadList(); }
+      done: async (res, a) => { CUR = res; if (a.sig && a.sig.method === 'saved') { try { B.saved = await api('getMySignature'); } catch (e) { } } renderReq(); loadList(); }
     });
   });
   $$('#reqView [data-act]').forEach(b => b.onclick = () => stepAction(b.dataset.act, b.dataset.sid));

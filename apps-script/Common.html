@@ -87,7 +87,7 @@ function readImageFile(f) {
 }
 
 /** Signature box with method selection: in-person draw · upload image · saved signature · remote request by e-mail.
- *  o = {title, getSigner()->{name,email}, me, savedUrl()->dataUrl, allowRemote} */
+ *  o = {title, getSigner()->{name,email}, me, saved()->{has,protected,lockedMin}, allowRemote} */
 function SigBox(host, o) {
   const id = 'sg' + Math.random().toString(36).slice(2, 8);
   host.innerHTML = '<div class="sigbox"><div class="sig-h"><b>' + esc(o.title) + '</b><span class="sig-who"></span></div>' +
@@ -100,7 +100,7 @@ function SigBox(host, o) {
     '<div class="sig-draw"><canvas class="sig-canvas"></canvas><div class="sig-tools"><span>وقّع داخل المربع بالفأرة أو اللمس</span><button type="button" class="btn sm ghost sig-clear">مسح</button></div></div>' +
     '<div class="sig-upload hidden"><label class="sig-drop" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:130px;border:2px dashed #c9bde0;border-radius:6px;background:#fff;cursor:pointer;text-align:center;padding:10px"><b style="color:var(--p)">اختر صورة التوقيع أو اسحبها هنا</b><span class="hint">PNG أو JPG حتى 5MB — حبر داكن على ورقة بيضاء</span><input type="file" class="sig-file hidden" accept="image/png,image/jpeg,image/webp"></label>' +
     '<div class="sig-prev hidden"><img style="max-width:100%;max-height:120px;border:1px solid var(--bd);border-radius:4px;padding:6px;background:repeating-conic-gradient(#f3f0f8 0 25%,#fff 0 50%) 50%/16px 16px"><div class="row" style="margin-top:6px;font-size:12.5px"><label class="row" style="gap:6px"><input type="checkbox" class="sig-bg" checked style="width:auto"> إزالة الخلفية البيضاء</label><span class="spacer"></span><button type="button" class="btn ghost sm sig-other">صورة أخرى</button></div></div></div>' +
-    '<div class="sig-saved hidden"><img alt="التوقيع المحفوظ"><div class="hint">متاح فقط عندما يكون الموقّع هو صاحب الحساب الحالي.</div></div>' +
+    '<div class="sig-saved hidden"><div class="pinbox"><div class="pin-h">🔒 توقيعك المحفوظ محمي بكلمة سر ومشفّر</div><input type="password" class="sig-pin en" autocomplete="off" maxlength="12" placeholder="كلمة سر التوقيع المحفوظ"><div class="hint sig-pinmsg">لا يُستخدم التوقيع المحفوظ إلا بعد إدخال كلمة السر، ولا يظهر لأي شخص آخر.</div></div></div>' +
     '<div class="sig-email hidden"><div class="hint">سيُرسل رابط توقيع آمن إلى البريد الجامعي للموقّع، ولا يُفتح إلا بالدخول بالحساب نفسه. تبقى المعاملة «بانتظار التوقيع» حتى يوقّع.</div></div>' +
     '<label class="row sig-keep hidden" style="gap:6px;margin-top:8px;font-size:12.5px"><input type="checkbox" class="sig-keepbox" style="width:auto"> حفظه كـ«توقيعي» لاستخدامه لاحقاً</label></div>';
   const box = host.firstElementChild;
@@ -124,8 +124,8 @@ function SigBox(host, o) {
   $('.sig-other', box).onclick = () => { upImg = null; $('.sig-file', box).value = ''; upRender(); };
   function refresh() {
     const s = signer();
-    const sv = o.savedUrl ? o.savedUrl() : '';
-    const canSaved = !!sv && !!s.email && s.email.toLowerCase() === String(o.me || '').toLowerCase();
+    const sv = (o.saved ? o.saved() : null) || {};
+    const canSaved = !!sv.has && !!s.email && s.email.toLowerCase() === String(o.me || '').toLowerCase();
     $('.m-saved', box).classList.toggle('hidden', !canSaved);
     if (!canSaved && method() === 'saved') $('input[value=draw]', box).checked = true;
     const m = method();
@@ -134,8 +134,13 @@ function SigBox(host, o) {
     $('.sig-email', box).classList.toggle('hidden', m !== 'email');
     $('.sig-upload', box).classList.toggle('hidden', m !== 'upload');
     const mine = !!s.email && s.email.toLowerCase() === String(o.me || '').toLowerCase();
-    $('.sig-keep', box).classList.toggle('hidden', !(o.offerSave !== false && mine && (m === 'draw' || m === 'upload')));
-    if (m === 'saved') $('.sig-saved img', box).src = sv;
+    $('.sig-keep', box).classList.toggle('hidden', !(o.offerSave === true && mine && (m === 'draw' || m === 'upload')));
+    if (m === 'saved') {
+      const pi = $('.sig-pin', box), msg = $('.sig-pinmsg', box);
+      pi.classList.toggle('hidden', !sv.protected || !!sv.lockedMin);
+      msg.innerHTML = !sv.protected ? '⚠️ توقيعك المحفوظ غير محمي بكلمة سر بعد — <a href="' + esc((window.BOOT && BOOT.config && BOOT.config.appUrl || '') + '?page=mysig') + '" target="_top">عيّن كلمة سر من صفحة «توقيعي»</a> ثم استخدمه.'
+        : (sv.lockedMin ? '⛔ التوقيع المحفوظ مقفل مؤقتاً (' + sv.lockedMin + ' دقيقة) بسبب محاولات خاطئة — ارسم توقيعك أو ارفع صورته.' : 'لا يُستخدم التوقيع المحفوظ إلا بعد إدخال كلمة السر، ولا يظهر لأي شخص آخر.');
+    }
     if (m === 'draw') pad.resize();
     $('.sig-who', box).textContent = s.name ? s.name + (s.email ? ' · ' + s.email : '') : '';
   }
@@ -149,7 +154,14 @@ function SigBox(host, o) {
       const keep = !$('.sig-keep', box).classList.contains('hidden') && $('.sig-keepbox', box).checked;
       if (m === 'draw') { if (pad.isEmpty()) throw new Error('التوقيع مطلوب: ' + o.title); return { method: 'draw', dataUrl: pad.toDataURL(), saveAsMine: keep }; }
       if (m === 'upload') { if (!upData) throw new Error('ارفع صورة التوقيع: ' + o.title); return { method: 'draw', dataUrl: upData, uploaded: true, saveAsMine: keep }; }
-      if (m === 'saved') return { method: 'saved' };
+      if (m === 'saved') {
+        const sv = (o.saved ? o.saved() : null) || {};
+        if (!sv.protected) throw new Error('عيّن كلمة سر لتوقيعك المحفوظ من صفحة «توقيعي» أولاً');
+        if (sv.lockedMin) throw new Error('التوقيع المحفوظ مقفل مؤقتاً — ارسم توقيعك أو ارفع صورته');
+        const pin = $('.sig-pin', box).value;
+        if (!pin) throw new Error('أدخل كلمة سر التوقيع المحفوظ');
+        return { method: 'saved', pin: pin };
+      }
       if (!s.email) throw new Error('أدخل البريد الجامعي للموقّع لإرسال طلب التوقيع: ' + o.title);
       return { method: 'email' };
     },
@@ -216,8 +228,8 @@ function SignPanel(host, step, o) {
     '<div class="row" style="margin-top:12px"><span class="hint">يُوثَّق التوقيع بالحساب الجامعي والختم الزمني وبصمة SHA-256.</span><span class="spacer"></span><button class="btn go"><i data-lucide="check"></i>' + (o.button || 'اعتماد') + '</button></div></div>';
   const box = host.firstElementChild;
   const sb = SigBox($('.sgw', box), {
-    title: o.inPerson ? 'توقيع الموظف (حضورياً)' : 'التوقيع', me: o.me, savedUrl: () => o.saved || '', allowRemote: false,
-    offerSave: !o.inPerson, drawLabel: o.inPerson ? 'يوقّع الموظف الآن على هذا الجهاز' : 'رسم التوقيع الآن',
+    title: o.inPerson ? 'توقيع الموظف (حضورياً)' : 'التوقيع', me: o.me, saved: () => o.saved || {}, allowRemote: false,
+    drawLabel: o.inPerson ? 'يوقّع الموظف الآن على هذا الجهاز' : 'رسم التوقيع الآن',
     getSigner: () => ({ name: step.SignerName, email: o.inPerson ? '' : step.SignerEmail })
   });
   const dec = () => o.inPerson ? 'CLEARED' : (($('input[name=dec]:checked', box) || {}).value || 'CLEARED');
@@ -235,7 +247,7 @@ function SignPanel(host, step, o) {
       busy(false);
       toast(a.decision === 'HOLD' ? 'تم تعليق الإخلاء وإشعار رأس المال البشري' : 'تم التوقيع بنجاح', 'ok');
       o.done && o.done(res, a);
-    } catch (e) { busy(false); toast(e.message, 'err'); }
+    } catch (e) { busy(false); toast(e.message, 'err'); $$('.sig-pin', box).forEach(x => x.value = ''); }
   };
   sync(); icons();
 }

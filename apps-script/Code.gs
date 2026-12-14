@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -139,7 +139,7 @@ function departmentsFlat_() {
 }
 
 /** Sheet schema — must match the Google Sheet tabs (setup() repairs headers). */
-const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
+const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt", "PinHash", "PinSalt", "FailCount", "LockedUntil", "PinSetAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
 const DIRECTORY_SEED = [
  [
   "LINE_MANAGER",
@@ -618,7 +618,7 @@ function getBootstrap() {
     me: me, perms: me.perms, permLabels: PERMS, roleLabels: ROLE_LABELS,
     directory: directory_().map(function (d) { delete d._row; return d; }),
     settings: settingsObj_(), deptGroups: SRU_DEPARTMENTS.groups, reasons: REASONS,
-    saved: savedSigDataUrl_(me.email), url: getAppUrl(), version: APP_VERSION,
+    saved: savedInfo_(me.email), url: getAppUrl(), version: APP_VERSION,
     sheetUrl: me.perms.indexOf('settings') > -1 ? ss_().getUrl() : '',
     folderUrl: me.perms.indexOf('view') > -1 ? DriveApp.getFolderById(CONFIG.REQ_FOLDER_ID).getUrl() : '',
     reminders: me.perms.indexOf('settings') > -1 ? triggerInstalled_() : null
@@ -781,7 +781,7 @@ function createRequest(p) {
     if (!x.email) throw new Error('حدد البريد الجامعي لموقّع: ' + x.d.labelAr);
     if (!isDomain_(x.email)) throw new Error('بريد الموقّع يجب أن يكون @' + CONFIG.DOMAIN + ': ' + x.d.labelAr);
   });
-  if (p.employeeSig && p.employeeSig.method) checkSigVal_(p.employeeSig, 'توقيع الموظف');
+  if (p.employeeSig && p.employeeSig.method) { if (p.employeeSig.method === 'saved') throw new Error('توقيع الموظف يكون حضورياً فقط'); checkSigVal_(p.employeeSig, 'توقيع الموظف'); }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -878,11 +878,7 @@ function checkSigVal_(v, label) {
   if (v.method === 'draw' && !/^data:image\/png;base64,/.test(v.dataUrl || '')) throw new Error('التوقيع مطلوب: ' + label);
 }
 function sigBlob_(v, email) {
-  if (v.method === 'saved') {
-    const fid = savedSigFileId_(email);
-    if (!fid) throw new Error('لا يوجد توقيع محفوظ لحسابك — احفظه من «توقيعي»');
-    return DriveApp.getFileById(fid).getBlob();
-  }
+  if (v.method === 'saved') return Utilities.newBlob(unlockSaved_(email, v.pin).bytes, 'image/png', 'sig.png');
   if (!/^data:image\/png;base64,/.test(v.dataUrl || '')) throw new Error('التوقيع مطلوب');
   if (v.dataUrl.length > 2800000) throw new Error('حجم صورة التوقيع كبير');
   return Utilities.newBlob(Utilities.base64Decode(String(v.dataUrl).split(',')[1]), 'image/png', 'sig.png');
@@ -930,10 +926,10 @@ function signStep_(s, a, email, inPerson) {
   }
   checkSigVal_(a.sig, s.LabelAr);
   const method = a.sig.method === 'saved' ? 'SAVED' : (inPerson ? 'IN_PERSON' : (a.sig.uploaded ? 'UPLOAD' : 'DRAW'));
+  const blob = sigBlob_(a.sig, email); // PIN is checked here, before anything is written
   update_('Steps', s._row, { Decision: s.Phase === 'DEPT' ? 'CLEARED' : (s.Key === 'EMPLOYEE' ? 'ACK' : 'APPROVED'), Remarks: remarks });
-  applySignature_(s, sigBlob_(a.sig, email), method, email);
+  applySignature_(s, blob, method, email);
   audit_(s.ReqID, 'SIGNED', email, s.LabelAr + (inPerson ? ' (حضوري)' : ''));
-  if (a.saveAsMine && a.sig.dataUrl && lc_(s.SignerEmail) === email) { try { saveMySignature(a.sig.dataUrl); } catch (e) { } }
   return advance_(s.ReqID);
 }
 
@@ -948,6 +944,7 @@ function signStep(stepId, a) {
       if (me.perms.indexOf('manage') < 0) throw new Error('التوقيع الحضوري متاح لرأس المال البشري فقط');
       if (s.Key !== 'EMPLOYEE') throw new Error('التوقيع الحضوري متاح لخطوة الموظف فقط');
       if (a.decision === 'HOLD') throw new Error('غير متاح');
+      if (a.sig && a.sig.method === 'saved') throw new Error('توقيع الموظف الحضوري يكون بالرسم أو صورة التوقيع');
     } else if (lc_(s.SignerEmail) !== me.email) throw new Error('هذا التوقيع مخصص لحساب آخر (' + maskEmail_(s.SignerEmail) + ')');
     signStep_(s, a, me.email, inPerson);
     return getRequest(s.ReqID);
@@ -967,7 +964,7 @@ function getSignRequest(token) {
   const f = full_(s.ReqID, true);
   return {
     state: 'ok', step: lightStep_(s), req: strip_(f.r), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f, false),
-    quick: (directory_().find(function (d) { return d.key === s.Key; }) || {}).quick || [], saved: savedSigDataUrl_(email)
+    quick: (directory_().find(function (d) { return d.key === s.Key; }) || {}).quick || [], saved: savedInfo_(email)
   };
 }
 function submitSign(token, a) {
@@ -1170,39 +1167,145 @@ function docHtml_(f, forPdf) {
     '</body></html>';
 }
 
-/* ============================ Saved signatures ("توقيعي") ============================ */
+/* ============================ Saved signatures ("توقيعي") — PIN-protected & encrypted ============================
+ * - The saved signature is stored ENCRYPTED in the platform's private Drive folder (key derived from the user's PIN).
+ * - The PIN itself is never stored: only a salted, iterated SHA-256 hash (+ a server-side pepper in Script Properties).
+ * - Using or viewing the saved signature always needs the PIN. 5 wrong attempts lock it for 15 minutes and notify the owner.
+ * - Forgot the PIN? Delete the saved signature and save a new one. */
+const PIN_MIN = 4, PIN_MAX = 12, PIN_MAX_FAILS = 5, PIN_LOCK_MIN = 15, PIN_ITER = 1500;
+
 function savedFolder_() {
   const root = DriveApp.getFolderById(CONFIG.ROOT_FOLDER_ID);
   const it = root.getFoldersByName('SavedSignatures - التواقيع المحفوظة');
   return it.hasNext() ? it.next() : root.createFolder('SavedSignatures - التواقيع المحفوظة');
 }
-function savedSigFileId_(email) { const r = readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; }); return r && r.FileId ? r.FileId : ''; }
-function savedSigDataUrl_(email) {
-  const id = savedSigFileId_(email);
-  if (!id) return '';
-  try { return 'data:image/png;base64,' + Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()); } catch (e) { return ''; }
+function savedRec_(email) { return readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; }); }
+function savedSigFileId_(email) { const r = savedRec_(email); return r && r.FileId ? r.FileId : ''; }
+function pepper_() {
+  const pr = PropertiesService.getScriptProperties();
+  let v = pr.getProperty('PIN_PEPPER');
+  if (!v) { v = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('PIN_PEPPER', v); }
+  return v;
 }
-function saveMySignature(dataUrl) {
-  const email = currentEmail_();
-  if (!email || !isDomain_(email)) throw new Error('غير مصرح');
+function bytes_(str) { return Utilities.newBlob(String(str)).getBytes(); }
+function hex_(b) { return b.map(function (x) { return ('0' + (x & 0xff).toString(16)).slice(-2); }).join(''); }
+function unhex_(h) { const o = []; for (let i = 0; i < h.length; i += 2) { const v = parseInt(h.substr(i, 2), 16); o.push(v > 127 ? v - 256 : v); } return o; }
+function randomBytes_(n) { let o = []; while (o.length < n) o = o.concat(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes_(Utilities.getUuid() + Date.now() + Math.random()))); return o.slice(0, n); }
+/** Iterated, salted, peppered SHA-256 — label separates the verification hash from the encryption key. */
+function kdf_(pin, saltHex, label) {
+  let d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes_(label + '|' + pepper_() + '|' + saltHex + '|' + pin));
+  const salt = unhex_(saltHex);
+  for (let i = 0; i < PIN_ITER; i++) d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, d.concat(salt));
+  return d;
+}
+/** HMAC-SHA256 counter-mode stream cipher (nonce ‖ ciphertext ‖ 32-byte MAC). */
+function xorStream_(data, key, nonce) {
+  const out = new Array(data.length);
+  for (let off = 0, ctr = 0; off < data.length; off += 32, ctr++) {
+    const ks = Utilities.computeHmacSha256Signature(nonce.concat(bytes_('|' + ctr)), key);
+    for (let j = 0; j < 32 && off + j < data.length; j++) out[off + j] = ((data[off + j] ^ ks[j]) << 24) >> 24;
+  }
+  return out;
+}
+function encrypt_(plain, key) {
+  const nonce = randomBytes_(16), ct = xorStream_(plain, key, nonce);
+  const mac = Utilities.computeHmacSha256Signature(nonce.concat(ct), key.concat(bytes_('mac')));
+  return nonce.concat(ct, mac);
+}
+function decrypt_(blob, key) {
+  const nonce = blob.slice(0, 16), ct = blob.slice(16, blob.length - 32), mac = blob.slice(blob.length - 32);
+  const chk = Utilities.computeHmacSha256Signature(nonce.concat(ct), key.concat(bytes_('mac')));
+  if (hex_(chk) !== hex_(mac)) throw new Error('تعذر فك تشفير التوقيع المحفوظ');
+  return xorStream_(ct, key, nonce);
+}
+function checkPinFormat_(pin) {
+  pin = String(pin || '');
+  if (pin.length < PIN_MIN || pin.length > PIN_MAX) throw new Error('كلمة السر يجب أن تكون من ' + PIN_MIN + ' إلى ' + PIN_MAX + ' خانات');
+  if (/^(.)\1+$/.test(pin)) throw new Error('كلمة السر ضعيفة: لا تستخدم خانة مكررة');
+  if ('0123456789012345678909876543210'.indexOf(pin) > -1) throw new Error('كلمة السر ضعيفة: لا تستخدم أرقاماً متسلسلة');
+  return pin;
+}
+function lockLeft_(r) { const t = r && r.LockedUntil ? new Date(String(r.LockedUntil).replace(' ', 'T') + '+03:00').getTime() - Date.now() : 0; return t > 0 ? Math.ceil(t / 60000) : 0; }
+/** Verifies the PIN and returns the decrypted signature bytes. Counts failures and locks after PIN_MAX_FAILS. */
+function unlockSaved_(email, pin) {
+  const r = savedRec_(email);
+  if (!r || !r.FileId) throw new Error('لا يوجد توقيع محفوظ لحسابك — احفظه من صفحة «توقيعي»');
+  if (!r.PinHash) throw new Error('توقيعك المحفوظ غير محمي بكلمة سر — عيّن كلمة سر من صفحة «توقيعي» أولاً');
+  const left = lockLeft_(r);
+  if (left) throw new Error('التوقيع المحفوظ مقفل مؤقتاً بسبب محاولات خاطئة — حاول بعد ' + left + ' دقيقة');
+  if (!pin) throw new Error('أدخل كلمة سر التوقيع المحفوظ');
+  if (hex_(kdf_(String(pin), r.PinSalt, 'verify')) !== r.PinHash) {
+    const n = (Number(r.FailCount) || 0) + 1;
+    const lock = n >= PIN_MAX_FAILS;
+    update_('SavedSignatures', r._row, { FailCount: lock ? 0 : n, LockedUntil: lock ? Utilities.formatDate(new Date(Date.now() + PIN_LOCK_MIN * 60000), CONFIG.TZ, "yyyy-MM-dd'T'HH:mm:ss") : '' });
+    audit_('—', lock ? 'PIN_LOCKED' : 'PIN_FAIL', email, 'محاولة ' + n);
+    if (lock) sendMail_(email, 'تنبيه أمني — قفل توقيعك المحفوظ', mailWrap_('قفل التوقيع المحفوظ مؤقتاً',
+      '<p>أُدخلت كلمة سر خاطئة لتوقيعك المحفوظ ' + PIN_MAX_FAILS + ' مرات متتالية، فأُقفل لمدة ' + PIN_LOCK_MIN + ' دقيقة.</p><p>إن لم تكن أنت، غيّر كلمة السر من صفحة «توقيعي» أو احذف التوقيع المحفوظ، وأبلغ <b>' + CONFIG.SUPPORT_EMAIL + '</b>.</p>'));
+    throw new Error(lock ? 'تم قفل التوقيع المحفوظ ' + PIN_LOCK_MIN + ' دقيقة بعد ' + PIN_MAX_FAILS + ' محاولات خاطئة' : 'كلمة السر غير صحيحة — المتبقي ' + (PIN_MAX_FAILS - n) + ' محاولات');
+  }
+  if (Number(r.FailCount) || r.LockedUntil) update_('SavedSignatures', r._row, { FailCount: 0, LockedUntil: '' });
+  return { r: r, bytes: decrypt_(DriveApp.getFileById(r.FileId).getBlob().getBytes(), kdf_(String(pin), r.PinSalt, 'encrypt')) };
+}
+function storeEncrypted_(email, pngBytes, pin, existing) {
+  const salt = hex_(randomBytes_(16));
+  const enc = encrypt_(pngBytes, kdf_(pin, salt, 'encrypt'));
+  const file = savedFolder_().createFile(Utilities.newBlob(enc, 'application/octet-stream', email + '.sig.enc'));
+  const now = nowIso_(), patch = { FileId: file.getId(), UpdatedAt: now, PinHash: hex_(kdf_(pin, salt, 'verify')), PinSalt: salt, FailCount: 0, LockedUntil: '', PinSetAt: now };
+  if (existing) { try { DriveApp.getFileById(existing.FileId).setTrashed(true); } catch (e) { } update_('SavedSignatures', existing._row, patch); }
+  else append_('SavedSignatures', Object.assign({ Email: email, Name: nameOf_(email) }, patch));
+}
+function savedInfo_(email) {
+  const r = savedRec_(email);
+  return { has: !!(r && r.FileId), protected: !!(r && r.PinHash), lockedMin: lockLeft_(r), pinSetAt: r ? r.PinSetAt : '' };
+}
+function domainEmail_() { const e = currentEmail_(); if (!e || !isDomain_(e)) throw new Error('غير مصرح'); return e; }
+
+/** Save (or replace) "my signature" — requires a new PIN (+ confirmation) and, when replacing a protected one, the current PIN. */
+function saveMySignature(dataUrl, pin, pinConfirm, currentPin) {
+  const email = domainEmail_();
   if (!/^data:image\/png;base64,/.test(dataUrl || '')) throw new Error('التوقيع غير صالح');
   if (dataUrl.length > 2800000) throw new Error('حجم صورة التوقيع كبير');
-  const file = savedFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(dataUrl.split(',')[1]), 'image/png', email + '.png'));
-  const r = readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; });
-  if (r) { try { DriveApp.getFileById(r.FileId).setTrashed(true); } catch (e) { } update_('SavedSignatures', r._row, { FileId: file.getId(), UpdatedAt: nowIso_() }); }
-  else append_('SavedSignatures', { Email: email, Name: nameOf_(email), FileId: file.getId(), UpdatedAt: nowIso_() });
-  return savedSigDataUrl_(email);
+  checkPinFormat_(pin);
+  if (String(pin) !== String(pinConfirm)) throw new Error('كلمة السر وتأكيدها غير متطابقين');
+  const r = savedRec_(email);
+  if (r && r.PinHash) unlockSaved_(email, currentPin);
+  storeEncrypted_(email, Utilities.base64Decode(dataUrl.split(',')[1]), String(pin), r);
+  audit_('—', r ? 'SIGNATURE_REPLACED' : 'SIGNATURE_SAVED', email, 'محمي بكلمة سر ومشفّر');
+  return savedInfo_(email);
 }
-function getMySignature() {
-  const email = currentEmail_();
-  if (!email || !isDomain_(email)) throw new Error('غير مصرح');
-  return { email: email, saved: savedSigDataUrl_(email) };
+/** Protect an older saved signature (saved before v1.6, unencrypted) with a PIN. */
+function protectMySignature(pin, pinConfirm) {
+  const email = domainEmail_();
+  const r = savedRec_(email);
+  if (!r || !r.FileId) throw new Error('لا يوجد توقيع محفوظ');
+  if (r.PinHash) throw new Error('توقيعك محمي بكلمة سر بالفعل');
+  checkPinFormat_(pin);
+  if (String(pin) !== String(pinConfirm)) throw new Error('كلمة السر وتأكيدها غير متطابقين');
+  storeEncrypted_(email, DriveApp.getFileById(r.FileId).getBlob().getBytes(), String(pin), r);
+  audit_('—', 'SIGNATURE_PROTECTED', email, '');
+  return savedInfo_(email);
 }
+function changeMyPin(currentPin, pin, pinConfirm) {
+  const email = domainEmail_();
+  checkPinFormat_(pin);
+  if (String(pin) !== String(pinConfirm)) throw new Error('كلمة السر وتأكيدها غير متطابقين');
+  const u = unlockSaved_(email, currentPin);
+  storeEncrypted_(email, u.bytes, String(pin), u.r);
+  audit_('—', 'PIN_CHANGED', email, '');
+  return savedInfo_(email);
+}
+/** Shows the saved signature only after the PIN is entered. */
+function viewMySignature(pin) {
+  const email = domainEmail_();
+  return 'data:image/png;base64,' + Utilities.base64Encode(unlockSaved_(email, pin).bytes);
+}
+function getMySignature() { const email = domainEmail_(); return Object.assign({ email: email }, savedInfo_(email)); }
+/** Delete — also the way to reset a forgotten PIN. */
 function deleteMySignature() {
-  const email = currentEmail_();
-  const r = readAll_('SavedSignatures').find(function (x) { return lc_(x.Email) === email; });
-  if (r) { try { DriveApp.getFileById(r.FileId).setTrashed(true); } catch (e) { } sh_('SavedSignatures').deleteRow(r._row); }
-  return true;
+  const email = domainEmail_();
+  const r = savedRec_(email);
+  if (r) { try { DriveApp.getFileById(r.FileId).setTrashed(true); } catch (e) { } sh_('SavedSignatures').deleteRow(r._row); audit_('—', 'SIGNATURE_DELETED', email, ''); }
+  return savedInfo_(email);
 }
 
 /* ============================ Admin ============================ */

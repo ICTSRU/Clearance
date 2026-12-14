@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.8';
+const APP_VERSION = '1.9';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -568,6 +568,13 @@ function nowIso_() { return Utilities.formatDate(new Date(), CONFIG.TZ, "yyyy-MM
 function esc_(s) {
   return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
 }
+/** "2026/12/14، 9:00 ص" — date and 12-hour time for the e-signature stamp. */
+function stampTime_(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (!m) return '';
+  const h = Number(m[4]), h12 = (h % 12) || 12;
+  return m[1] + '/' + m[2] + '/' + m[3] + '، ' + h12 + ':' + m[5] + ' ' + (h < 12 ? 'ص' : 'م');
+}
 function fmtDT_(s) { s = String(s || ''); return s ? s.replace('T', ' ').slice(0, 16) : ''; }
 function d10_(s) { return String(s || '').slice(0, 10); }
 function hijri_(iso) {
@@ -1096,7 +1103,13 @@ function docHtml_(f, forPdf) {
   const S = function (k) { return f.steps.find(function (s) { return s.Key === k; }); };
   const sigImg = function (s) {
     if (!s) return '';
-    if (s.Status === 'SIGNED') return (display === 'image' && s.dataUrl) ? '<img class="si" src="' + s.dataUrl + '">' : '<span class="stamp">✔ موقّع إلكترونياً</span>';
+    if (s.Status === 'SIGNED') {
+      // e-signature stamp beside every signature: ✔ موقّع إلكترونياً · signer name · date & time
+      const who = s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : '') || String(s.SignedByAccount || '').split('@')[0];
+      const stamp = '<span class="ests"><b>✔ موقّع إلكترونياً</b><br>' + esc_(who) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></span>';
+      if (display === 'image' && s.dataUrl) return '<table class="sw"><tr><td class="swi"><img class="si" src="' + s.dataUrl + '"></td><td class="sws">' + stamp + '</td></tr></table>';
+      return stamp;
+    }
     if (s.Status === 'NA') return '<span class="na">—</span>';
     if (s.Status === 'HOLD') return '<span class="hold">معلّق</span>';
     if (s.Status === 'PENDING') return '<span class="pend">بانتظار التوقيع</span>';
@@ -1138,10 +1151,12 @@ function docHtml_(f, forPdf) {
     '.box{margin-top:8px}.box th{background:#e9e4f1;width:22%}.box td{color:#0a6eaa;font-weight:700;text-align:center}' +
     '.dp{margin-top:8px}.dp thead th{background:#e9e4f1;text-align:center}.dp .dl{background:#f4f1f8;width:17%;text-align:center}' +
     '.dp .rm{color:#0a6eaa;font-weight:600;text-align:right;line-height:1.6}.dp .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
-    '.dp .sg,.fn .sg{width:20%;text-align:center;height:46px}.si{max-height:42px;max-width:150px}' +
+    '.dp .sg{width:30%;text-align:center;height:50px}.fn .sg{width:30%;text-align:center;height:50px}.si{max-height:40px;max-width:118px}' +
+    '.sw{width:100%;border-collapse:collapse}.sw td{border:none;padding:0 2px;vertical-align:middle}.swi{text-align:center}.sws{width:1%;white-space:nowrap}' +
+    '.ests{display:inline-block;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:5px;padding:2px 7px;font-size:8.5px;line-height:1.5;text-align:right;white-space:nowrap;font-weight:600}.ests b{color:#2e7d32;font-weight:800}' +
     '.who{color:#555;font-size:9.5px;font-weight:600;margin-top:2px}.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
     '.stamp{border:2px solid #0a6eaa;color:#0a6eaa;padding:2px 8px;border-radius:4px;font-weight:700;font-size:10px}' +
-    '.fn{margin-top:10px}.fn .dl{background:#f4f1f8;width:17%;text-align:center}.fn .lb{background:#e9e4f1;width:9%;text-align:center}.fn .v{color:#0a6eaa;font-weight:700;text-align:center}.fn .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
+    '.fn{margin-top:10px}.fn .dl{background:#f4f1f8;width:17%;text-align:center}.fn .lb{background:#e9e4f1;width:8%;text-align:center}.fn .v{color:#0a6eaa;font-weight:700;text-align:center}.fn .dt{width:13%;text-align:center;color:#0a6eaa;font-weight:600}' +
     '.meta{display:flex;justify-content:space-between;font-size:10px;margin:6px 0;color:#333}.meta b{color:#0a6eaa}' +
     '.vf{margin-top:12px;font-size:9.5px}.vf th{background:#f4f1f8}.vf td{color:#333}.hash{font-family:monospace;font-size:8.5px}' +
     '.foot{margin-top:10px;border-top:1px solid #aaa;padding-top:5px;font-size:9px;color:#555;display:flex;justify-content:space-between;align-items:center}' +

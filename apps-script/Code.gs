@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -1120,6 +1120,32 @@ function docHtml_(f, forPdf) {
   const dateCell = function (s) { return s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? '<small>' + hijri_(s.SignedAt) + '</small>' : '') : ''; };
   const modeShort = (MODE_AR[r.Mode] || '').split(' — ')[0];
   const depts = f.steps.filter(function (s) { return s.Phase === 'DEPT'; }).sort(function (a, b) { return ORDER.indexOf(a.Key) - ORDER.indexOf(b.Key); });
+  // ── Fill the A4 page (PDF only): estimate each block's natural height (px @96dpi) and share the spare height between the rows.
+  const reasonTxt0 = r.Reason + (r.ReasonDetails ? ' — ' + r.ReasonDetails : '');
+  const deptTxt0 = r.Dept + (r.Section && r.Section !== r.Dept ? ' — ' + r.Section : '');
+  const wrap = function (t, n) { return String(t || '').split('\n').reduce(function (m, l) { return m + Math.max(1, Math.ceil(l.length / n)); }, 0); };
+  // Size levels: normal → fit1 → fit2 (smaller remarks/signatures). Pick the first level whose natural height fits, then stretch rows to fill the page.
+  const LEVELS = [{ fit: '', lh: 15, w: 46, min: 44 }, { fit: 'fit1', lh: 13, w: 50, min: 38 }, { fit: 'fit2', lh: 11.5, w: 58, min: 32 }];
+  const estFor = function (lv) {
+    return depts.map(function (s) {
+      const rem = s.Status === 'NA' ? 1 : wrap(s.Remarks || 'لا توجد ملاحظات — تم الإخلاء', lv.w);
+      const sig = 1 + (s.SignerTitle ? wrap(s.SignerTitle, 26) : 0);
+      return Math.max(lv.min, 10 + lv.lh * rem, 10 + 13 * sig);
+    });
+  };
+  const PAGE = 1062, BUFFER = 48, FIN_SIG = 60;
+  const topH = 236 + (deptTxt0.length > 44 ? 16 : 0) + (reasonTxt0.length > 60 ? 15 : 0) + (String(r.EmpName || '').length > 30 ? 18 : 0);
+  const notesH = r.HRNotes ? 30 + 15 * wrap(r.HRNotes, 120) : 0;
+  const finH = 104 + FIN_SIG;
+  const fixedH = topH + 7 + 44 + 7 + finH + (notesH ? 7 + notesH : 0) + 8 + 18;
+  const budget = PAGE - fixedH - BUFFER;
+  let level = LEVELS[LEVELS.length - 1], est = estFor(level), natural = est.reduce(function (a, b) { return a + b; }, 0);
+  for (let k = 0; k < LEVELS.length; k++) {
+    const e = estFor(LEVELS[k]), n = e.reduce(function (a, b) { return a + b; }, 0);
+    if (n <= budget) { level = LEVELS[k]; est = e; natural = n; break; }
+  }
+  const stretch = forPdf && natural <= budget;
+  const rowH = est.map(function (h) { return stretch ? h + Math.floor((budget - natural) / est.length) : 0; });
   const deptRows = depts.map(function (s, i) {
     let rem;
     if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
@@ -1129,7 +1155,7 @@ function docHtml_(f, forPdf) {
       if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
     }
     const signer = s.Status === 'NA' ? '<span class="na">—</span>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : '');
-    return '<tr><td class="num">' + (i + 1) + '</td><td class="dl">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
+    return '<tr><td class="num"' + (rowH[i] ? ' style="height:' + rowH[i] + 'px"' : '') + '>' + (i + 1) + '</td><td class="dl">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
       '</td><td class="sn">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
   }).join('');
   const fin = ['EMPLOYEE', 'FINANCE_MANAGER', 'HR_MANAGER'].map(S);
@@ -1148,7 +1174,7 @@ function docHtml_(f, forPdf) {
     return n + String(s.Remarks || '').split('\n').reduce(function (m, l) { return m + Math.max(1, Math.ceil(l.length / 48)); }, 0) +
       Math.max(0, Math.ceil(String(s.SignerTitle || '').length / 28) - 1);
   }, 0) + (r.HRNotes ? 2 + Math.ceil(String(r.HRNotes).length / 110) : 0) + Math.ceil(reasonTxt.length / 70);
-  const fit = lines > 30 ? 'fit2' : (lines > 20 ? 'fit1' : '');
+  const fit = forPdf ? level.fit : (lines > 30 ? 'fit2' : (lines > 20 ? 'fit1' : ''));
   const verif = forPdf ? '' : f.steps.filter(function (s) { return s.Status === 'SIGNED'; }).map(function (s) {
     return '<tr><td>' + esc_(s.LabelAr) + '</td><td>' + esc_(whoOf(s)) + '</td><td class="en">' + esc_(s.SignedByAccount) + '</td><td class="en">' + fmtDT_(s.SignedAt) +
       '</td><td>' + esc_(METHOD_AR[s.Method] || s.Method) + '</td><td class="en hash">' + esc_(String(s.Hash || '').slice(0, 20)) + '…</td></tr>';
@@ -1173,12 +1199,12 @@ function docHtml_(f, forPdf) {
     '.band{margin-top:7px}.band th,.band td{border:1px solid #666;padding:3px 5px}.cap{font-size:10.5px;font-weight:800;padding:2px!important}' +
     '.blue .cap{background:#b4c7e7}.green .cap{background:#a9d08e}.grey .cap{background:#d9d9d9}' +
     '.sub th{font-size:8.5px;font-weight:700;padding:2px 3px;line-height:1.15}.blue .sub th{background:#dde6f3}.green .sub th{background:#e2efda}.grey .sub th{background:#f2f2f2}' +
-    '.num{width:3%;text-align:center}.dl{text-align:center;font-weight:700;width:14%;line-height:1.2}.sn{text-align:center;font-weight:700;width:15%;line-height:1.2}' +
-    '.rm{color:#0a4d80;font-weight:600;line-height:1.4;font-size:9.5px}' +
+    '.num{width:3%;text-align:center}.dl{text-align:center;font-weight:700;width:14%;line-height:1.25;font-size:10.5px}.sn{text-align:center;font-weight:700;width:15%;line-height:1.25}' +
+    '.rm{color:#0a4d80;font-weight:600;line-height:1.45;font-size:10px}' +
     '.dt{text-align:center;width:10%;font-weight:700;line-height:1.2}.sg{width:27%;text-align:center;padding:1px 3px!important}' +
     '.sw{width:100%;border-collapse:collapse}.sw td{border:none!important;padding:0 2px!important;vertical-align:middle}.swi{text-align:center}.sws{width:1%;white-space:nowrap}' +
-    '.si{max-height:32px;max-width:100px;display:block;margin:0 auto}' +
-    '.est{display:inline-block;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:3px;padding:1px 5px;font-size:7px;line-height:1.3;font-weight:600;text-align:right}.est b{color:#2e7d32;font-weight:800}' +
+    '.si{max-height:40px;max-width:118px;display:block;margin:0 auto}' +
+    '.est{display:inline-block;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:3px;padding:1px 5px;font-size:7.5px;line-height:1.3;font-weight:600;text-align:right}.est b{color:#2e7d32;font-weight:800}' +
     '.fin td{text-align:center;vertical-align:middle}.fin .lbl{background:#f2f2f2;font-weight:800;width:12%}.fin .who{font-weight:800;line-height:1.2}.fin .sg{width:29%}' +
     '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
     '.notes td{font-size:9.5px;line-height:1.35}' +
@@ -1212,7 +1238,7 @@ function docHtml_(f, forPdf) {
     '<table class="band blue fin"><tr><th class="cap" colspan="4">الاعتماد النهائي / <span class="en">Final Approval</span></th></tr>' +
     '<tr class="sub"><th></th><th>الموظف · <span class="en">Employee</span></th><th>المدير المالي · <span class="en">Finance Manager</span></th><th>مدير الموارد البشرية · <span class="en">HR Manager</span></th></tr>' +
     '<tr><td class="lbl">الاسم</td>' + fin.map(function (s) { return '<td class="who">' + finName(s) + '</td>'; }).join('') + '</tr>' +
-    '<tr><td class="lbl">التوقيع</td>' + fin.map(function (s) { return '<td class="sg">' + sigCell(s) + '</td>'; }).join('') + '</tr>' +
+    '<tr><td class="lbl"' + (stretch ? ' style="height:' + FIN_SIG + 'px"' : '') + '>التوقيع</td>' + fin.map(function (s) { return '<td class="sg">' + sigCell(s) + '</td>'; }).join('') + '</tr>' +
     '<tr><td class="lbl">التاريخ</td>' + fin.map(function (s) { return '<td class="dt">' + (s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? ' · ' + hijri_(s.SignedAt) : '') : '') + '</td>'; }).join('') + '</tr></table>' +
     (r.HRNotes ? '<table class="band grey notes"><tr><td><b>ملاحظات رأس المال البشري:</b> ' + esc_(r.HRNotes) + '</td></tr></table>' : '') +
     (verif ? '<table class="band grey vf"><tr><th class="cap" colspan="6">سجل التوثيق الإلكتروني / <span class="en">Electronic signature log</span></th></tr>' +

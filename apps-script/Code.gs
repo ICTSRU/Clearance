@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -1100,6 +1100,7 @@ function logos_() { return logoSet_(); }
 
 /** HR03P document — design (A) "Purchase-Requisition style", chosen 2026-12-14. Tables only (safe for the Apps Script PDF converter). */
 function docHtml_(f, forPdf) {
+  // Single A4 page: compact tables, signature + e-stamp side by side, full signature log only in the platform view.
   const r = f.r, L = logos_(), display = setting_('SIG_DISPLAY') || 'image';
   const ORDER = DIRECTORY_SEED.map(function (x) { return x[0]; });
   const S = function (k) { return f.steps.find(function (s) { return s.Key === k; }); };
@@ -1107,7 +1108,10 @@ function docHtml_(f, forPdf) {
   const stamp = function (s) { return '<div class="est"><b>✔ موقّع إلكترونياً</b><br>' + esc_(whoOf(s)) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></div>'; };
   const sigCell = function (s) {
     if (!s) return '';
-    if (s.Status === 'SIGNED') return (display === 'image' && s.dataUrl ? '<img class="si" src="' + s.dataUrl + '">' : '') + stamp(s);
+    if (s.Status === 'SIGNED') {
+      if (display === 'image' && s.dataUrl) return '<table class="sw"><tr><td class="swi"><img class="si" src="' + s.dataUrl + '"></td><td class="sws">' + stamp(s) + '</td></tr></table>';
+      return stamp(s);
+    }
     if (s.Status === 'NA') return '<span class="na">—</span>';
     if (s.Status === 'HOLD') return '<span class="hold">معلّق</span>';
     if (s.Status === 'PENDING') return '<span class="pend">بانتظار التوقيع</span>';
@@ -1115,20 +1119,19 @@ function docHtml_(f, forPdf) {
   };
   const dateCell = function (s) { return s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? '<small>' + hijri_(s.SignedAt) + '</small>' : '') : ''; };
   const modeShort = (MODE_AR[r.Mode] || '').split(' — ')[0];
-  const deptRows = f.steps.filter(function (s) { return s.Phase === 'DEPT'; })
-    .sort(function (a, b) { return ORDER.indexOf(a.Key) - ORDER.indexOf(b.Key); })
-    .map(function (s, i) {
-      let rem;
-      if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
-      else {
-        rem = esc_(s.Remarks || '').replace(/\n/g, '<br>');
-        if (s.Status === 'SIGNED' && !rem) rem = 'لا توجد ملاحظات — تم الإخلاء';
-        if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
-      }
-      const signer = s.Status === 'NA' ? '<span class="na">—</span>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : '');
-      return '<tr><td class="num">' + (i + 1) + '</td><td class="nm">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
-        '</td><td class="nm">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
-    }).join('');
+  const depts = f.steps.filter(function (s) { return s.Phase === 'DEPT'; }).sort(function (a, b) { return ORDER.indexOf(a.Key) - ORDER.indexOf(b.Key); });
+  const deptRows = depts.map(function (s, i) {
+    let rem;
+    if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
+    else {
+      rem = esc_(s.Remarks || '').replace(/\n/g, '<br>');
+      if (s.Status === 'SIGNED' && !rem) rem = 'لا توجد ملاحظات — تم الإخلاء';
+      if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
+    }
+    const signer = s.Status === 'NA' ? '<span class="na">—</span>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : '');
+    return '<tr><td class="num">' + (i + 1) + '</td><td class="dl">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
+      '</td><td class="sn">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
+  }).join('');
   const fin = ['EMPLOYEE', 'FINANCE_MANAGER', 'HR_MANAGER'].map(S);
   const finName = function (s) {
     if (!s) return '';
@@ -1139,44 +1142,52 @@ function docHtml_(f, forPdf) {
   };
   const reasonTxt = r.Reason + (r.ReasonDetails ? ' — ' + r.ReasonDetails : '');
   const deptTxt = r.Dept + (r.Section && r.Section !== r.Dept ? ' — ' + r.Section : '');
-  const verif = f.steps.filter(function (s) { return s.Status === 'SIGNED'; }).map(function (s) {
+  const statusTxt = REQ_STATUS_AR[r.Status] || r.Status;
+  // Fit-to-one-page guard: long remarks / notes switch to a tighter scale.
+  const lines = depts.reduce(function (n, s) {
+    return n + String(s.Remarks || '').split('\n').reduce(function (m, l) { return m + Math.max(1, Math.ceil(l.length / 48)); }, 0) +
+      Math.max(0, Math.ceil(String(s.SignerTitle || '').length / 28) - 1);
+  }, 0) + (r.HRNotes ? 2 + Math.ceil(String(r.HRNotes).length / 110) : 0) + Math.ceil(reasonTxt.length / 70);
+  const fit = lines > 30 ? 'fit2' : (lines > 20 ? 'fit1' : '');
+  const verif = forPdf ? '' : f.steps.filter(function (s) { return s.Status === 'SIGNED'; }).map(function (s) {
     return '<tr><td>' + esc_(s.LabelAr) + '</td><td>' + esc_(whoOf(s)) + '</td><td class="en">' + esc_(s.SignedByAccount) + '</td><td class="en">' + fmtDT_(s.SignedAt) +
       '</td><td>' + esc_(METHOD_AR[s.Method] || s.Method) + '</td><td class="en hash">' + esc_(String(s.Hash || '').slice(0, 20)) + '…</td></tr>';
   }).join('');
-  const statusTxt = REQ_STATUS_AR[r.Status] || r.Status;
   const fonts = forPdf ? '' : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">';
   const css =
-    '@page{size:A4;margin:10mm}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#111;font-size:10.5px;margin:0;padding:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-    'table{width:100%;border-collapse:collapse}.en{direction:ltr;unicode-bidi:isolate}small{display:block;font-weight:500;color:#666;font-size:8.5px}' +
-    '.pg>tbody>tr>td{vertical-align:top;border:none;padding:0}.side{width:18px;text-align:center;vertical-align:middle!important;border-left:1px dashed #bbb!important}.side img{width:15px}.main{padding-right:8px!important}' +
-    '.top td{border:none;vertical-align:middle;padding:0}.top img{height:44px}.tt{text-align:left;font-size:21px;font-weight:800;direction:ltr}.tt span{display:block;font-size:15px;color:#3a1464;direction:rtl;text-align:left}' +
-    '.hdr{margin-top:8px}.hdr td{border:1px solid #555;padding:4px 8px}' +
-    '.serial{background:#f7f1c9;width:31%;text-align:center;vertical-align:middle}.serial .k{font-weight:700;font-size:10.5px}.serial .v{font-weight:800;font-size:13px;margin:2px 0 5px}' +
-    '.serial .s{font-size:9px;color:#a33;font-weight:600}.serial .st{margin-top:4px;font-size:9.5px;font-weight:800;color:#1e7a3c}' +
-    '.lbE{direction:ltr;text-align:left;font-weight:600;width:17%}.lbA{text-align:right;font-weight:600;width:16%}.val{font-weight:800;text-align:center}' +
-    '.band{margin-top:9px}.band th,.band td{border:1px solid #555;padding:4px 6px}.cap{font-size:11.5px;font-weight:800}' +
-    '.blue .cap{background:#b4c7e7}.green .cap{background:#a9d08e}.grey .cap{background:#d9d9d9}' +
-    '.sub th{font-size:9.5px;font-weight:700;padding:3px;line-height:1.25}.blue .sub th{background:#dde6f3}.green .sub th{background:#e2efda}.grey .sub th{background:#f2f2f2}' +
-    '.lb2{background:#f2f2f2;font-weight:600;width:20%}' +
-    '.num{width:4%;text-align:center}.nm{text-align:center;font-weight:700;width:16%}.rm{color:#0a4d80;font-weight:600;line-height:1.55}' +
-    '.dt{text-align:center;width:12%;font-weight:700}.sg{width:22%;text-align:center;padding:3px!important}' +
-    '.si{max-height:38px;max-width:120px;display:block;margin:0 auto}' +
-    '.est{display:inline-block;margin-top:2px;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:4px;padding:1px 6px;font-size:7.5px;line-height:1.45;font-weight:600}.est b{color:#2e7d32;font-weight:800}' +
-    '.fin td{text-align:center;vertical-align:middle}.fin .lbl{background:#f2f2f2;font-weight:800;width:16%}.fin .who{font-weight:800}' +
-    '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
-    '.vf td,.vf th{font-size:8.5px;padding:2px 5px}.vf td{color:#333}.hash{font-family:monospace;font-size:8px}' +
-    '.c3t td{border:none;vertical-align:middle;padding:0}.c3t img{height:46px}.c3ttl{text-align:left}.c3ttl b{display:block;font-size:20px;font-weight:800;color:#3a1464}.c3ttl i{display:block;font-style:normal;font-size:12.5px;color:#444;direction:ltr;font-weight:700}' +
-    '.c3bar{height:6px;background:#501e8c;background:linear-gradient(90deg,#2b3f9e,#4a1f8a,#501e8c);margin:8px 0 6px;border-radius:3px}' +
-    '.c3strip td{border:1px solid #cfc4e3;padding:4px 8px;text-align:center;font-size:9px;color:#6b5a80;font-weight:700;width:25%}.c3strip b{display:block;font-size:11.5px;color:#111;font-weight:800}' +
+    '@page{size:A4;margin:8mm}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#111;font-size:10px;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    'table{width:100%;border-collapse:collapse}.en{direction:ltr;unicode-bidi:isolate}small{display:block;font-weight:500;color:#666;font-size:8px;line-height:1.25}' +
+    '.pg>tbody>tr>td{vertical-align:top;border:none;padding:0}.side{width:15px;text-align:center;vertical-align:middle!important;border-left:1px dashed #bbb!important}.side img{width:12px}.main{padding-right:6px!important}' +
+    // top (option 3)
+    '.c3t td{border:none;vertical-align:middle;padding:0}.c3t img{height:40px}.c3ttl{text-align:left}.c3ttl b{display:block;font-size:18px;font-weight:800;color:#3a1464;line-height:1.2}.c3ttl i{display:block;font-style:normal;font-size:10.5px;color:#444;direction:ltr;font-weight:700}' +
+    '.c3bar{height:5px;background:#501e8c;background:linear-gradient(90deg,#2b3f9e,#4a1f8a,#501e8c);margin:6px 0 5px;border-radius:2px}' +
+    '.c3strip td{border:1px solid #cfc4e3;padding:3px 6px;text-align:center;font-size:8px;color:#6b5a80;font-weight:700;width:25%}.c3strip b{display:block;font-size:10.5px;color:#111;font-weight:800;line-height:1.3}' +
     '.c3strip .rq{background:#f7f1c9;border-color:#d8c870}.c3strip .ok{background:#e7f6ec;border-color:#bfe3cb}.c3strip .ok b{color:#1e7a3c}' +
     '.c3strip .wip{background:#fff4e0;border-color:#f0d3a0}.c3strip .wip b{color:#b26b00}.c3strip .cx{background:#eee;border-color:#ccc}.c3strip .cx b{color:#666}' +
-    '.c3card{margin-top:8px;border:1px solid #cfc4e3;table-layout:fixed}.c3card>tbody>tr>td{border:none;vertical-align:top;padding:6px 10px}' +
-    '.c3who{background:#f4f1f8;border-left:1px solid #cfc4e3!important}.c3nm{font-size:15px;font-weight:800;color:#3a1464;line-height:1.35}.c3jt{font-size:11px;font-weight:700;margin-top:2px}.c3dp{font-size:10px;color:#444;margin-top:2px}' +
-    '.c3no{display:inline-block;margin-top:5px;background:#3a1464;color:#fff;border-radius:10px;padding:0 9px;font-size:9.5px;font-weight:700}.c3em{font-size:8.5px;color:#6b5a80;margin-top:3px;text-align:right}' +
-    '.c3kv td{padding:3px 6px;border:none;border-bottom:1px dashed #ddd;font-size:10.5px;vertical-align:top}.c3kv tr:last-child td{border-bottom:none}' +
-    '.c3k{color:#555;font-weight:700;width:22%;font-size:9.5px}.c3k .en{display:block;font-size:8px;color:#888;text-align:right;font-weight:600}.c3v{font-weight:800}' +
-    '.foot{margin-top:8px;border-top:1px solid #999}.foot td{border:none;font-size:8.5px;color:#555;padding:4px 0 0}';
-  // Top part — option 3 (identity band + info strip + employee card), chosen 2026-12-14
+    '.c3card{margin-top:5px;border:1px solid #cfc4e3;table-layout:fixed}.c3card>tbody>tr>td{border:none;vertical-align:top;padding:5px 9px}' +
+    '.c3who{background:#f4f1f8;border-left:1px solid #cfc4e3!important}.c3nm{font-size:14px;font-weight:800;color:#3a1464;line-height:1.3}.c3jt{font-size:9.5px;font-weight:700}.c3dp{font-size:8.5px;color:#444}' +
+    '.c3no{display:inline-block;margin-top:2px;background:#3a1464;color:#fff;border-radius:9px;padding:0 8px;font-size:8.5px;font-weight:700}.c3em{font-size:7.5px;color:#6b5a80;text-align:right}' +
+    '.c3kv td{padding:2px 5px;border:none;border-bottom:1px dashed #ddd;font-size:10px;vertical-align:top;line-height:1.35}.c3kv tr:last-child td{border-bottom:none}' +
+    '.c3k{color:#555;font-weight:700;width:22%;font-size:8.5px}.c3k .en{display:block;font-size:7px;color:#888;text-align:right;font-weight:600}.c3v{font-weight:800}' +
+    // bands & tables
+    '.band{margin-top:7px}.band th,.band td{border:1px solid #666;padding:3px 5px}.cap{font-size:10.5px;font-weight:800;padding:2px!important}' +
+    '.blue .cap{background:#b4c7e7}.green .cap{background:#a9d08e}.grey .cap{background:#d9d9d9}' +
+    '.sub th{font-size:8.5px;font-weight:700;padding:2px 3px;line-height:1.15}.blue .sub th{background:#dde6f3}.green .sub th{background:#e2efda}.grey .sub th{background:#f2f2f2}' +
+    '.num{width:3%;text-align:center}.dl{text-align:center;font-weight:700;width:14%;line-height:1.2}.sn{text-align:center;font-weight:700;width:15%;line-height:1.2}' +
+    '.rm{color:#0a4d80;font-weight:600;line-height:1.4;font-size:9.5px}' +
+    '.dt{text-align:center;width:10%;font-weight:700;line-height:1.2}.sg{width:27%;text-align:center;padding:1px 3px!important}' +
+    '.sw{width:100%;border-collapse:collapse}.sw td{border:none!important;padding:0 2px!important;vertical-align:middle}.swi{text-align:center}.sws{width:1%;white-space:nowrap}' +
+    '.si{max-height:32px;max-width:100px;display:block;margin:0 auto}' +
+    '.est{display:inline-block;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:3px;padding:1px 5px;font-size:7px;line-height:1.3;font-weight:600;text-align:right}.est b{color:#2e7d32;font-weight:800}' +
+    '.fin td{text-align:center;vertical-align:middle}.fin .lbl{background:#f2f2f2;font-weight:800;width:12%}.fin .who{font-weight:800;line-height:1.2}.fin .sg{width:29%}' +
+    '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
+    '.notes td{font-size:9.5px;line-height:1.35}' +
+    '.vf td,.vf th{font-size:8px;padding:1px 4px}.vf td{color:#333}.hash{font-family:monospace;font-size:7.5px}' +
+    '.foot{margin-top:6px;border-top:1px solid #999}.foot td{border:none;font-size:7.5px;color:#555;padding:2px 0 0}' +
+    // automatic tightening for long content
+    '.fit1 .rm,.fit1 .notes td{font-size:8.8px;line-height:1.25}.fit1 .si{max-height:26px}.fit1 .c3kv td{font-size:9px}' +
+    '.fit2 .rm,.fit2 .notes td{font-size:7.8px;line-height:1.15}.fit2 .si{max-height:21px;max-width:84px}.fit2 small{font-size:7px}.fit2 .dl,.fit2 .sn{font-size:8.5px}.fit2 .est{font-size:6px}';
+  // Top part — option 3 (identity band + info strip + employee card)
   const stCls = r.Status === 'COMPLETED' ? 'ok' : (r.Status === 'CANCELLED' ? 'cx' : 'wip');
   const stIcon = r.Status === 'COMPLETED' ? '✔ ' : (r.Status === 'CANCELLED' ? '✕ ' : '● ');
   const kv = function (ar, en, v, span) { return '<td class="c3k">' + ar + '<span class="en">' + en + '</span></td><td class="c3v"' + (span ? ' colspan="' + span + '"' : '') + '>' + v + '</td>'; };
@@ -1188,7 +1199,7 @@ function docHtml_(f, forPdf) {
       '<td>رمز النموذج · رقم التعديل<b><span class="en">' + esc_(r.FormRef || setting_('FORM_REF') || 'HR03P') + '</span> · ' + esc_(setting_('FORM_REVISION') || '') + '</b></td>' +
       '<td>تاريخ السريان · المراجعة<b><span class="en">' + esc_(setting_('FORM_EFFECTIVE') || '') + '</span> · ' + esc_(setting_('FORM_REVIEW') || '') + '</b></td>' +
       '<td class="' + stCls + '">الحالة · <span class="en">Status</span><b>' + stIcon + esc_(statusTxt) + '</b></td></tr></table>' +
-    '<table class="c3card"><colgroup><col style="width:32%"><col></colgroup><tr>' +
+    '<table class="c3card"><colgroup><col style="width:30%"><col></colgroup><tr>' +
       '<td class="c3who"><div class="c3nm">' + esc_(r.EmpName) + '</div><div class="c3jt">' + esc_(r.JobTitle) + '</div><div class="c3dp">' + esc_(deptTxt) + '</div>' +
         '<span class="c3no en">EMP ' + esc_(r.EmpNo) + '</span>' + (r.EmpEmail ? '<div class="c3em en">' + esc_(r.EmpEmail) + '</div>' : '') + '</td>' +
       '<td class="c3data"><table class="c3kv">' +
@@ -1197,18 +1208,18 @@ function docHtml_(f, forPdf) {
         '<tr>' + kv('سبب ترك العمل', 'Reason of Leaving', esc_(reasonTxt), 3) + '</tr>' +
       '</table></td></tr></table>' +
     '<table class="band green"><tr><th class="cap" colspan="6">إخلاء طرف الجهات / <span class="en">Departments Clearance</span> — مسار ' + esc_(modeShort) + '</th></tr>' +
-    '<tr class="sub"><th>م</th><th>الإدارة<br><span class="en">Dept</span></th><th>ملاحظات<br><span class="en">Remarks</span></th><th>الموقّع<br><span class="en">Signer</span></th><th>التاريخ<br><span class="en">Date</span></th><th>التوقيع<br><span class="en">Signature</span></th></tr>' + deptRows + '</table>' +
+    '<tr class="sub"><th>م</th><th>الإدارة · <span class="en">Dept</span></th><th>ملاحظات · <span class="en">Remarks</span></th><th>الموقّع · <span class="en">Signer</span></th><th>التاريخ · <span class="en">Date</span></th><th>التوقيع · <span class="en">Signature</span></th></tr>' + deptRows + '</table>' +
     '<table class="band blue fin"><tr><th class="cap" colspan="4">الاعتماد النهائي / <span class="en">Final Approval</span></th></tr>' +
-    '<tr class="sub"><th style="width:16%"></th><th>الموظف<br><span class="en">Employee</span></th><th>المدير المالي<br><span class="en">Finance Manager</span></th><th>مدير الموارد البشرية<br><span class="en">HR Manager</span></th></tr>' +
+    '<tr class="sub"><th></th><th>الموظف · <span class="en">Employee</span></th><th>المدير المالي · <span class="en">Finance Manager</span></th><th>مدير الموارد البشرية · <span class="en">HR Manager</span></th></tr>' +
     '<tr><td class="lbl">الاسم</td>' + fin.map(function (s) { return '<td class="who">' + finName(s) + '</td>'; }).join('') + '</tr>' +
     '<tr><td class="lbl">التوقيع</td>' + fin.map(function (s) { return '<td class="sg">' + sigCell(s) + '</td>'; }).join('') + '</tr>' +
-    '<tr><td class="lbl">التاريخ</td>' + fin.map(function (s) { return '<td class="dt">' + dateCell(s) + '</td>'; }).join('') + '</tr></table>' +
-    (r.HRNotes ? '<table class="band grey"><tr><th class="cap" style="text-align:right">ملاحظات رأس المال البشري</th></tr><tr><td>' + esc_(r.HRNotes) + '</td></tr></table>' : '') +
+    '<tr><td class="lbl">التاريخ</td>' + fin.map(function (s) { return '<td class="dt">' + (s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? ' · ' + hijri_(s.SignedAt) : '') : '') + '</td>'; }).join('') + '</tr></table>' +
+    (r.HRNotes ? '<table class="band grey notes"><tr><td><b>ملاحظات رأس المال البشري:</b> ' + esc_(r.HRNotes) + '</td></tr></table>' : '') +
     (verif ? '<table class="band grey vf"><tr><th class="cap" colspan="6">سجل التوثيق الإلكتروني / <span class="en">Electronic signature log</span></th></tr>' +
       '<tr class="sub"><th>الجهة</th><th>الموقّع</th><th>الحساب الجامعي</th><th>الوقت</th><th>الطريقة</th><th>بصمة SHA-256</th></tr>' + verif + '</table>' : '') +
     '<table class="foot"><tr><td>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</td><td style="text-align:center">الحالة: ' + esc_(statusTxt) +
-    '</td><td style="text-align:left">وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني وبصمة SHA-256</td></tr></table>';
-  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' + fonts + '<style>' + css + '</style></head><body>' +
+    '</td><td style="text-align:left">وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني' + (forPdf ? '، وسجل التوثيق الكامل محفوظ في المنصة' : ' وبصمة SHA-256') + '</td></tr></table>';
+  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' + fonts + '<style>' + css + '</style></head><body class="' + fit + '">' +
     '<table class="pg"><tr><td class="side">' + (L.sideNote ? '<img src="' + L.sideNote + '" alt="">' : '') + '</td><td class="main">' + main + '</td></tr></table></body></html>';
 }
 

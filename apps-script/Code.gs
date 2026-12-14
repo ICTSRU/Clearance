@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -1165,21 +1165,37 @@ function docHtml_(f, forPdf) {
     '.fin td{text-align:center;vertical-align:middle}.fin .lbl{background:#f2f2f2;font-weight:800;width:16%}.fin .who{font-weight:800}' +
     '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
     '.vf td,.vf th{font-size:8.5px;padding:2px 5px}.vf td{color:#333}.hash{font-family:monospace;font-size:8px}' +
+    '.c3t td{border:none;vertical-align:middle;padding:0}.c3t img{height:46px}.c3ttl{text-align:left}.c3ttl b{display:block;font-size:20px;font-weight:800;color:#3a1464}.c3ttl i{display:block;font-style:normal;font-size:12.5px;color:#444;direction:ltr;font-weight:700}' +
+    '.c3bar{height:6px;background:#501e8c;background:linear-gradient(90deg,#2b3f9e,#4a1f8a,#501e8c);margin:8px 0 6px;border-radius:3px}' +
+    '.c3strip td{border:1px solid #cfc4e3;padding:4px 8px;text-align:center;font-size:9px;color:#6b5a80;font-weight:700;width:25%}.c3strip b{display:block;font-size:11.5px;color:#111;font-weight:800}' +
+    '.c3strip .rq{background:#f7f1c9;border-color:#d8c870}.c3strip .ok{background:#e7f6ec;border-color:#bfe3cb}.c3strip .ok b{color:#1e7a3c}' +
+    '.c3strip .wip{background:#fff4e0;border-color:#f0d3a0}.c3strip .wip b{color:#b26b00}.c3strip .cx{background:#eee;border-color:#ccc}.c3strip .cx b{color:#666}' +
+    '.c3card{margin-top:8px;border:1px solid #cfc4e3;table-layout:fixed}.c3card>tbody>tr>td{border:none;vertical-align:top;padding:6px 10px}' +
+    '.c3who{background:#f4f1f8;border-left:1px solid #cfc4e3!important}.c3nm{font-size:15px;font-weight:800;color:#3a1464;line-height:1.35}.c3jt{font-size:11px;font-weight:700;margin-top:2px}.c3dp{font-size:10px;color:#444;margin-top:2px}' +
+    '.c3no{display:inline-block;margin-top:5px;background:#3a1464;color:#fff;border-radius:10px;padding:0 9px;font-size:9.5px;font-weight:700}.c3em{font-size:8.5px;color:#6b5a80;margin-top:3px;text-align:right}' +
+    '.c3kv td{padding:3px 6px;border:none;border-bottom:1px dashed #ddd;font-size:10.5px;vertical-align:top}.c3kv tr:last-child td{border-bottom:none}' +
+    '.c3k{color:#555;font-weight:700;width:22%;font-size:9.5px}.c3k .en{display:block;font-size:8px;color:#888;text-align:right;font-weight:600}.c3v{font-weight:800}' +
     '.foot{margin-top:8px;border-top:1px solid #999}.foot td{border:none;font-size:8.5px;color:#555;padding:4px 0 0}';
+  // Top part — option 3 (identity band + info strip + employee card), chosen 2026-12-14
+  const stCls = r.Status === 'COMPLETED' ? 'ok' : (r.Status === 'CANCELLED' ? 'cx' : 'wip');
+  const stIcon = r.Status === 'COMPLETED' ? '✔ ' : (r.Status === 'CANCELLED' ? '✕ ' : '● ');
+  const kv = function (ar, en, v, span) { return '<td class="c3k">' + ar + '<span class="en">' + en + '</span></td><td class="c3v"' + (span ? ' colspan="' + span + '"' : '') + '>' + v + '</td>'; };
   const main =
-    '<table class="top"><tr><td>' + (L.sru ? '<img src="' + L.sru + '">' : '<b>جامعة سليمان الراجحي</b>') + '</td><td class="tt">Clearance Form<span>نموذج إخلاء طرف</span></td></tr></table>' +
-    '<table class="hdr">' +
-    '<tr><td class="serial" rowspan="4"><div class="k">رقم الطلب · <span class="en">Request No.</span></div><div class="v en">' + esc_(r.ReqID) + '</div>' +
-      '<div class="k">رمز النموذج: <span class="en">' + esc_(r.FormRef || setting_('FORM_REF') || 'HR03P') + '</span> · رقم التعديل ' + esc_(setting_('FORM_REVISION') || '') + '</div>' +
-      '<div class="s">تاريخ السريان <span class="en">' + esc_(setting_('FORM_EFFECTIVE') || '') + '</span> · المراجعة ' + esc_(setting_('FORM_REVIEW') || '') + '</div>' +
-      '<div class="st"' + (r.Status === 'COMPLETED' ? '' : ' style="color:#b26b00"') + '>' + esc_(statusTxt) + '</div></td>' +
-      '<td class="lbE">Employee Name:</td><td class="val">' + esc_(r.EmpName) + '</td><td class="lbA">اسم الموظف</td></tr>' +
-    '<tr><td class="lbE">Emp No. / Job Title:</td><td class="val"><span class="en">' + esc_(r.EmpNo) + '</span> — ' + esc_(r.JobTitle) + '</td><td class="lbA">الرقم الوظيفي / الوظيفة</td></tr>' +
-    '<tr><td class="lbE">Dept / Section:</td><td class="val">' + esc_(deptTxt) + '</td><td class="lbA">الإدارة / القسم</td></tr>' +
-    '<tr><td class="lbE">Joining Date:</td><td class="val en">' + esc_(d10_(r.JoiningDate)) + '</td><td class="lbA">تاريخ التعيين</td></tr></table>' +
-    '<table class="band blue"><tr><th class="cap" colspan="4">بيانات ترك العمل / <span class="en">Leaving Details</span></th></tr>' +
-    '<tr><td class="lb2">تاريخ البدء بإخلاء الطرف</td><td class="val en">' + esc_(d10_(r.ClearanceStartDate)) + '</td><td class="lb2">تاريخ آخر يوم عمل</td><td class="val en">' + esc_(d10_(r.LastWorkDay)) + '</td></tr>' +
-    '<tr><td class="lb2">سبب ترك العمل</td><td class="val">' + esc_(reasonTxt) + '</td><td class="lb2">القائم بالأعمال</td><td class="val">' + esc_(r.ActingEmployee || '—') + '</td></tr></table>' +
+    '<table class="c3t"><tr><td>' + (L.sru ? '<img src="' + L.sru + '">' : '<b>جامعة سليمان الراجحي</b>') + '</td><td class="c3ttl"><b>نموذج إخلاء طرف</b><i>Employee Clearance Form</i></td></tr></table>' +
+    '<div class="c3bar"></div>' +
+    '<table class="c3strip"><tr>' +
+      '<td class="rq">رقم الطلب · <span class="en">Request No.</span><b class="en">' + esc_(r.ReqID) + '</b></td>' +
+      '<td>رمز النموذج · رقم التعديل<b><span class="en">' + esc_(r.FormRef || setting_('FORM_REF') || 'HR03P') + '</span> · ' + esc_(setting_('FORM_REVISION') || '') + '</b></td>' +
+      '<td>تاريخ السريان · المراجعة<b><span class="en">' + esc_(setting_('FORM_EFFECTIVE') || '') + '</span> · ' + esc_(setting_('FORM_REVIEW') || '') + '</b></td>' +
+      '<td class="' + stCls + '">الحالة · <span class="en">Status</span><b>' + stIcon + esc_(statusTxt) + '</b></td></tr></table>' +
+    '<table class="c3card"><colgroup><col style="width:32%"><col></colgroup><tr>' +
+      '<td class="c3who"><div class="c3nm">' + esc_(r.EmpName) + '</div><div class="c3jt">' + esc_(r.JobTitle) + '</div><div class="c3dp">' + esc_(deptTxt) + '</div>' +
+        '<span class="c3no en">EMP ' + esc_(r.EmpNo) + '</span>' + (r.EmpEmail ? '<div class="c3em en">' + esc_(r.EmpEmail) + '</div>' : '') + '</td>' +
+      '<td class="c3data"><table class="c3kv">' +
+        '<tr>' + kv('تاريخ التعيين', 'Joining Date', '<span class="en">' + esc_(d10_(r.JoiningDate) || '—') + '</span>') + kv('القائم بالأعمال', 'Acting Employee', esc_(r.ActingEmployee || '—')) + '</tr>' +
+        '<tr>' + kv('بدء إخلاء الطرف', 'Clearance Start', '<span class="en">' + esc_(d10_(r.ClearanceStartDate)) + '</span>') + kv('آخر يوم عمل', 'Last Work Day', '<span class="en">' + esc_(d10_(r.LastWorkDay)) + '</span>') + '</tr>' +
+        '<tr>' + kv('سبب ترك العمل', 'Reason of Leaving', esc_(reasonTxt), 3) + '</tr>' +
+      '</table></td></tr></table>' +
     '<table class="band green"><tr><th class="cap" colspan="6">إخلاء طرف الجهات / <span class="en">Departments Clearance</span> — مسار ' + esc_(modeShort) + '</th></tr>' +
     '<tr class="sub"><th>م</th><th>الإدارة<br><span class="en">Dept</span></th><th>ملاحظات<br><span class="en">Remarks</span></th><th>الموقّع<br><span class="en">Signer</span></th><th>التاريخ<br><span class="en">Date</span></th><th>التوقيع<br><span class="en">Signature</span></th></tr>' + deptRows + '</table>' +
     '<table class="band blue fin"><tr><th class="cap" colspan="4">الاعتماد النهائي / <span class="en">Final Approval</span></th></tr>' +

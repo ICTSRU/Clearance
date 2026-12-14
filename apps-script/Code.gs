@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -400,7 +400,7 @@ function include(f) { return HtmlService.createHtmlOutputFromFile(f).getContent(
 function publicConfig_() {
   return {
     appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
-    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: CONFIG.LOGOS,
+    formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: logoSet_(),
     appUrl: getAppUrl(), switchUrl: switchUrl_()
   };
 }
@@ -1087,21 +1087,12 @@ function writeJson_(id) {
   const data = JSON.stringify({ appVersion: APP_VERSION, exportedAt: nowIso_(), request: strip_(f.r), steps: f.steps.map(strip_), audit: readAll_('AuditLog').filter(function (a) { return a.ReqID === id; }).map(strip_) }, null, 2);
   DriveApp.getFolderById(f.r.FolderId).createFile(id + '.json', data, 'application/json');
 }
-function logos_(embed) {
-  if (!embed) return CONFIG.LOGOS;
-  const cache = CacheService.getScriptCache(), out = {};
-  Object.keys(CONFIG.LOGOS).forEach(function (k) {
-    let v = cache.get('logo_' + k);
-    if (!v) {
-      try {
-        const res = UrlFetchApp.fetch(CONFIG.LOGOS[k], { muteHttpExceptions: true });
-        if (res.getResponseCode() === 200) { v = 'data:image/png;base64,' + Utilities.base64Encode(res.getBlob().getBytes()); if (v.length < 95000) cache.put('logo_' + k, v, 21600); }
-      } catch (e) { }
-    }
-    out[k] = v || '';
-  });
-  return out;
+/** Official logos embedded in the project (Logos.gs, generated from assets/logos) — fallback: GitHub Pages links. */
+function logoSet_() {
+  const L = (typeof LOGO_DATA !== 'undefined') ? LOGO_DATA : {};
+  return { sru: L.sru || CONFIG.LOGOS.sru, ictd: L.ictd || CONFIG.LOGOS.ictd, itoc: L.itoc || CONFIG.LOGOS.itoc };
 }
+function logos_() { return logoSet_(); }
 
 function docHtml_(f, forPdf) {
   const r = f.r, L = logos_(forPdf), display = setting_('SIG_DISPLAY') || 'image';

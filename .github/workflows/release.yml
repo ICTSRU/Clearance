@@ -66,6 +66,7 @@ jobs:
           npm i -g @google/clasp@2.4.2
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
           printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+          python3 scripts/embed_logos.py
           clasp push -f
           clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "v${{ steps.ver.outputs.version }}"
           rm -f .clasp.json ~/.clasprc.json

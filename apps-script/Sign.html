@@ -12,7 +12,7 @@
 <div class="sru-tech-bg hero">
   <div><div class="t1">توقيع إخلاء الطرف <span class="badge en" id="verBadge"></span></div>
   <div class="t2">منصة إخلاء الطرف — رابط توقيع آمن مرتبط بحسابك الجامعي</div></div>
-  <div class="row"><a class="userchip" id="appLink" style="color:#fff;text-decoration:none" target="_top">🏠 المنصة</a><a class="userchip" id="mySigLink" style="color:#fff;text-decoration:none" target="_top">✍️ توقيعي</a><div class="userchip" id="userChip"></div></div>
+  <div class="row"><a class="userchip" id="appLink" style="color:#fff;text-decoration:none" target="_top">🏠 الصفحة الرئيسية</a><a class="userchip" id="mySigLink" style="color:#fff;text-decoration:none" target="_top">✍️ توقيعي</a><div class="userchip" id="userChip"></div></div>
 </div>
 <main id="main"><div class="card"><div class="empty">جارٍ التحقق من رابط التوقيع…</div></div></main>
 <div id="ftr"></div>
@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
   $('#verBadge').textContent = 'v' + BOOT.version;
   $('#userChip').innerHTML = '✔ ' + esc(BOOT.email) + ' · <a href="' + esc(BOOT.config.switchUrl) + '" target="_top" style="color:#bfe6ff">تبديل الحساب</a>';
-  google.script.run.withSuccessHandler(u => { $('#mySigLink').href = u + '?page=mysig'; $('#appLink').href = u; }).getAppUrl();
+  $('#mySigLink').href = BOOT.config.appUrl + '?page=mysig'; $('#appLink').href = BOOT.config.appUrl;
   const M = $('#main');
   try {
     const r = await api('getSignRequest', BOOT.token);

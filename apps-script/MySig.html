@@ -11,9 +11,10 @@
 <div class="sru-tech-bg hero">
   <div><div class="t1">توقيعي <span class="badge en" id="verBadge"></span></div>
   <div class="t2">احفظ توقيعك مرة واحدة — يُستخدم عند التوقيع على نماذج إخلاء الطرف</div></div>
-  <div class="userchip" id="userChip"></div>
+  <div class="row"><a class="userchip homebtn" id="homeTop" target="_top">🏠 الصفحة الرئيسية</a><div class="userchip" id="userChip"></div></div>
 </div>
 <main>
+  <div class="row no-print" style="margin-bottom:12px"><a class="btn ghost sm" id="back" target="_top">→ رجوع إلى الصفحة الرئيسية</a><span class="spacer"></span></div>
   <div class="two">
     <div class="card"><h3>توقيعي المحفوظ</h3><div id="view"><div class="empty">جارٍ التحميل…</div></div></div>
     <div class="card"><h3>رسم أو رفع التوقيع</h3><div id="sg"></div>
@@ -28,7 +29,8 @@ let SAVED = '';
 $('#hdr').innerHTML = brandHeader(BOOT.config);
 $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
 $('#verBadge').textContent = 'v' + BOOT.version;
-$('#userChip').textContent = (BOOT.name ? BOOT.name + ' · ' : '') + BOOT.email;
+$('#userChip').innerHTML = '✔ ' + esc((BOOT.name ? BOOT.name + ' · ' : '') + BOOT.email) + ' · <a href="' + esc(BOOT.config.switchUrl) + '" target="_top" style="color:#bfe6ff">تبديل الحساب</a>';
+$('#homeTop').href = $('#back').href = BOOT.config.appUrl;
 const box = SigBox($('#sg'), { title: 'توقيعي', me: BOOT.email, allowRemote: false, offerSave: false, drawLabel: 'رسم التوقيع', savedUrl: () => '', getSigner: () => ({ email: BOOT.email }) });
 function render() {
   $('#view').innerHTML = SAVED ? '<img src="' + SAVED + '" style="max-width:100%;max-height:170px;border:1px solid var(--bd);border-radius:4px;padding:8px;background:#fff"><div class="row" style="margin-top:10px"><span class="hint" style="color:var(--ok)">✔ توقيعك محفوظ — اختر «استخدام توقيعي المحفوظ» عند التوقيع.</span><span class="spacer"></span><button class="btn red sm" id="del">حذف التوقيع</button></div>'
@@ -37,7 +39,7 @@ function render() {
 }
 api('getMySignature').then(r => { SAVED = r.saved || ''; render(); }).catch(e => toast(e.message, 'err'));
 $('#save').onclick = async () => {
-  try { const v = box.value(); busy(true, 'جارٍ حفظ التوقيع…'); SAVED = await api('saveMySignature', v.dataUrl); box.reset(); render(); toast('تم حفظ توقيعك', 'ok'); }
+  try { const v = box.value(); busy(true, 'جارٍ حفظ التوقيع…'); SAVED = await api('saveMySignature', v.dataUrl); box.reset(); render(); toast('تم حفظ توقيعك — يمكنك الرجوع إلى الصفحة الرئيسية', 'ok'); }
   catch (e) { toast(e.message, 'err'); }
   busy(false);
 };

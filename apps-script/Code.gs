@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -1166,7 +1166,7 @@ function docHtml_(f, forPdf) {
     '<table class="fn">' + finRow('EMPLOYEE', 'إسم الموظف', 'Employee\'s Name', r.EmpName) + finRow('FINANCE_MANAGER', 'المدير المالي', 'Finance Manager') + finRow('HR_MANAGER', 'مدير الموارد البشرية', 'HR Manager') + '</table>' +
     (verif ? '<table class="vf"><tr><th colspan="6" style="text-align:right">سجل التوثيق الإلكتروني — Electronic signature log</th></tr><tr><th>الجهة</th><th>الموقّع</th><th>الحساب الجامعي</th><th>الوقت</th><th>الطريقة</th><th>بصمة SHA-256</th></tr>' + verif + '</table>' : '') +
     (r.HRNotes ? '<div style="margin-top:8px;font-size:10px"><b>ملاحظات رأس المال البشري:</b> ' + esc_(r.HRNotes) + '</div>' : '') +
-    '<div class="foot">' + (L.itoc ? '<img src="' + L.itoc + '" style="height:24px">' : '<b>ITOC</b>') + '<span>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</span><span>وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني وبصمة SHA-256</span></div>' +
+    '<div class="foot"><span>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</span><span>وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني وبصمة SHA-256</span></div>' +
     '</body></html>';
 }
 

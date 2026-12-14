@@ -385,7 +385,7 @@ function renderRoute() {
       return '<tr class="' + (r.included ? '' : 'off') + '" data-i="' + i + '"><td><input type="checkbox" data-f="included" ' + (r.included ? 'checked' : '') + ' style="width:auto"></td>' +
         (ord ? '<td><div class="ord"><button type="button" data-mv="-1" title="أعلى">▲</button><button type="button" data-mv="1" title="أسفل">▼</button>' + (m === 'SEQUENTIAL' && r.included ? '<b class="en" style="margin-right:6px">' + n + '</b>' : '') + '</div></td>' : '') +
         (mix ? '<td><input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + esc(r.seq) + '"></td>' : '') +
-        '<td class="lbl">' + esc(r.labelAr) + '<small class="en">' + esc(r.labelEn) + '</small>' + (r.perRequest ? '<small style="color:var(--warn)">يُحدد لكل طلب</small>' : '') + '</td>' +
+        '<td class="lbl">' + esc(r.labelAr) + '<small class="en">' + esc(r.labelEn) + '</small>' + (r.perRequest ? '<small style="color:' + (r.email ? 'var(--b)">افتراضي من الإعدادات — راجعه لهذا الطلب' : 'var(--warn)">يُحدد لكل طلب') + '</small>' : '') + '</td>' +
         '<td><input data-f="name" value="' + esc(r.name) + '"></td><td><input data-f="title" value="' + esc(r.title) + '"></td>' +
         '<td><input data-f="email" class="en" value="' + esc(r.email) + '" placeholder="name@sr.edu.sa"></td></tr>';
     }).join('');
@@ -499,13 +499,13 @@ function renderSettings() {
     '<tr data-i="' + i + '"><td class="lbl">' + esc(d.labelAr) + '<small class="en">' + esc(d.labelEn) + ' · ' + (d.phase === 'DEPT' ? 'جهة' : 'اعتماد نهائي') + '</small></td>' +
     '<td>' + (d.phase === 'DEPT' ? '<input type="checkbox" data-f="included" ' + (d.included ? 'checked' : '') + ' style="width:auto">' : '—') + '</td>' +
     '<td>' + (d.phase === 'DEPT' ? '<input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + d.seq + '">' : '<span class="en">' + d.seq + '</span>') + '</td>' +
-    (d.perRequest ? '<td colspan="3"><span class="hint">يُحدد في كل طلب</span></td>' :
+    (d.key === 'EMPLOYEE' ? '<td colspan="3"><span class="hint">يُؤخذ من بيانات الموظف في كل طلب</span></td>' :
       '<td><input data-f="name" value="' + esc(d.name || '') + '"></td><td><input data-f="title" value="' + esc(d.title || '') + '"></td><td><input data-f="email" class="en" value="' + esc(d.email || '') + '" placeholder="name@sr.edu.sa"></td>') +
     '<td><input data-f="quick" value="' + esc((d.quick || []).join(' | ')) + '"></td></tr>').join('');
   $('#dirSave').onclick = async () => {
     const rows = $$('#dirTbl tr[data-i]').map(tr => {
       const d = D[+tr.dataset.i], g = f => { const el = $('[data-f=' + f + ']', tr); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : undefined; };
-      return { key: d.key, included: d.phase === 'DEPT' ? g('included') : true, seq: g('seq'), name: d.perRequest ? '' : g('name'), title: d.perRequest ? '' : g('title'), email: d.perRequest ? '' : g('email'), quick: String(g('quick') || '').split('|').map(x => x.trim()).filter(Boolean) };
+      return { key: d.key, included: d.phase === 'DEPT' ? g('included') : true, seq: g('seq'), name: d.key === 'EMPLOYEE' ? '' : g('name'), title: d.key === 'EMPLOYEE' ? '' : g('title'), email: d.key === 'EMPLOYEE' ? '' : g('email'), quick: String(g('quick') || '').split('|').map(x => x.trim()).filter(Boolean) };
     });
     busy(true, 'جارٍ حفظ الدليل…'); try { B.directory = await api('saveDirectory', rows); renderSettings(); if (has('create')) resetNew(); toast('تم حفظ دليل الموقّعين', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false);
   };

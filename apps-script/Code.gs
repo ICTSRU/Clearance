@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.6';
+const APP_VERSION = '2.7';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -287,10 +287,10 @@ const DIRECTORY_SEED = [
 ];
 /** Sub-items signed BEFORE their department's head. Editable in Settings.
  *  [parent, seq, label, signerName, signerEmail, altEmail, signerTitle, stage] — stage 2 opens after every stage-1 item is signed. */
-const SUBITEMS_SEED_V = '2';
+const SUBITEMS_SEED_V = '3';
 const SUBITEMS_SEED = [
-  ['IT', 1, 'تم سحب الجهاز وملحقاته، لا توجد عهد تقنية', 'م. محمد نواز', 'm.omar@sr.edu.sa', '', 'مدير الدعم والخدمات الرقمية', 1],
-  ['IT', 2, 'تم إيقاف الحسابات الجامعية', 'م. محمد حسانين', 'n.nawaz@sr.edu.sa', '', 'مدير الشبكات والأمن السيبراني', 1],
+  ['IT', 1, 'تم سحب الجهاز وملحقاته، لا توجد عهد تقنية', 'م. محمد حسانين', 'm.omar@sr.edu.sa', '', 'مدير الدعم والخدمات الرقمية', 1],
+  ['IT', 2, 'تم إيقاف الحسابات الجامعية', 'م. محمد نواز', 'n.nawaz@sr.edu.sa', '', 'مدير الشبكات والأمن السيبراني', 1],
   ['IT', 3, 'تمت المراجعة والتحقق مما سبق', 'م. محمد المهدي', 'm.elmahdy@sr.edu.sa', '', 'مدير التشغيل', 2]
 ];
 /** Default signer of a department, filled into the live Directory only where it is still empty. */
@@ -442,7 +442,7 @@ function setup() {
     append_('Directory', o);
   });
   const pr = PropertiesService.getScriptProperties();
-  // default sub-items: written once per seed version (v2 replaces the v2.5 defaults)
+  // default sub-items: written once per seed version (v3 = names corrected in v2.7)
   if (pr.getProperty('SUBITEMS_SEED_V') !== SUBITEMS_SEED_V) {
     const ss = sh_('SubItems'), last = ss.getLastRow();
     if (last > 1) ss.getRange(2, 1, last - 1, HEAD.SubItems.length).clearContent();

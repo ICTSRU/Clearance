@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -139,7 +139,7 @@ function departmentsFlat_() {
 }
 
 /** Sheet schema — must match the Google Sheet tabs (setup() repairs headers). */
-const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef", "EmpPersonalEmail"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt", "Parent", "AltEmail"], "SubItems": ["ItemID", "Parent", "Seq", "LabelAr", "SignerName", "SignerEmail", "AltEmail", "Active"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt", "PinHash", "PinSalt", "FailCount", "LockedUntil", "PinSetAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
+const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef", "EmpPersonalEmail"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt", "Parent", "AltEmail", "Stage"], "SubItems": ["ItemID", "Parent", "Seq", "LabelAr", "SignerName", "SignerEmail", "AltEmail", "Active", "SignerTitle", "Stage"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt", "PinHash", "PinSalt", "FailCount", "LockedUntil", "PinSetAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
 const DIRECTORY_SEED = [
  [
   "LINE_MANAGER",
@@ -187,9 +187,9 @@ const DIRECTORY_SEED = [
   "DEPT",
   "1",
   "TRUE",
-  "",
-  "",
-  "",
+  "د. ناصر ابو نار",
+  "الرئيس التنفيذي للإدارة التنفيذية للاتصالات وتقنية المعلومات",
+  "nabounar@sr.edu.sa",
   "تم سحب الجهاز وملحقاته|تم إغلاق الحسابات الجامعية|لا توجد عهد تقنية",
   "FALSE"
  ],
@@ -285,11 +285,16 @@ const DIRECTORY_SEED = [
   "FALSE"
  ]
 ];
-/** Sub-items signed BEFORE their department's head (e.g. IT: device returned, accounts disabled). Editable in Settings. */
+/** Sub-items signed BEFORE their department's head. Editable in Settings.
+ *  [parent, seq, label, signerName, signerEmail, altEmail, signerTitle, stage] — stage 2 opens after every stage-1 item is signed. */
+const SUBITEMS_SEED_V = '2';
 const SUBITEMS_SEED = [
-  ['IT', 1, 'تم سحب الجهاز وملحقاته', '', 'm.omar@sr.edu.sa', 'm.mahdy@sr.edu.sa'],
-  ['IT', 2, 'تم إيقاف الحسابات الجامعية', '', 'n.nawaz@sr.edu.sa', 'm.mahdy@sr.edu.sa']
+  ['IT', 1, 'تم سحب الجهاز وملحقاته، لا توجد عهد تقنية', 'م. محمد نواز', 'm.omar@sr.edu.sa', '', 'مدير الدعم والخدمات الرقمية', 1],
+  ['IT', 2, 'تم إيقاف الحسابات الجامعية', 'م. محمد حسانين', 'n.nawaz@sr.edu.sa', '', 'مدير الشبكات والأمن السيبراني', 1],
+  ['IT', 3, 'تمت المراجعة والتحقق مما سبق', 'م. محمد المهدي', 'm.elmahdy@sr.edu.sa', '', 'مدير التشغيل', 2]
 ];
+/** Default signer of a department, filled into the live Directory only where it is still empty. */
+const DIRECTORY_DEFAULTS = { IT: { SignerName: 'د. ناصر ابو نار', SignerTitle: 'الرئيس التنفيذي للإدارة التنفيذية للاتصالات وتقنية المعلومات', SignerEmail: 'nabounar@sr.edu.sa' } };
 const PARENT_LABEL = {}; DIRECTORY_SEED.forEach(function (x) { PARENT_LABEL[x[0]] = x[1]; });
 function subLabel_(s) { return s.Phase === 'SUB' ? (PARENT_LABEL[s.Parent] || s.Parent) + ' › ' + s.LabelAr : s.LabelAr; }
 const SETTINGS_SEED = [
@@ -437,12 +442,20 @@ function setup() {
     append_('Directory', o);
   });
   const pr = PropertiesService.getScriptProperties();
-  if (!pr.getProperty('SUBITEMS_SEEDED')) {
-    if (!readAll_('SubItems').length) SUBITEMS_SEED.forEach(function (x) {
-      append_('SubItems', { ItemID: Utilities.getUuid().slice(0, 8), Parent: x[0], Seq: x[1], LabelAr: x[2], SignerName: x[3], SignerEmail: x[4], AltEmail: x[5], Active: 'TRUE' });
+  // default sub-items: written once per seed version (v2 replaces the v2.5 defaults)
+  if (pr.getProperty('SUBITEMS_SEED_V') !== SUBITEMS_SEED_V) {
+    const ss = sh_('SubItems'), last = ss.getLastRow();
+    if (last > 1) ss.getRange(2, 1, last - 1, HEAD.SubItems.length).clearContent();
+    SUBITEMS_SEED.forEach(function (x) {
+      append_('SubItems', { ItemID: Utilities.getUuid().slice(0, 8), Parent: x[0], Seq: x[1], LabelAr: x[2], SignerName: x[3], SignerEmail: x[4], AltEmail: x[5], Active: 'TRUE', SignerTitle: x[6], Stage: x[7] });
     });
-    pr.setProperty('SUBITEMS_SEEDED', '1');
+    pr.setProperty('SUBITEMS_SEED_V', SUBITEMS_SEED_V); pr.setProperty('SUBITEMS_SEEDED', '1');
   }
+  readAll_('Directory').forEach(function (d) {
+    const def = DIRECTORY_DEFAULTS[d.Key]; if (!def) return;
+    const fill = {}; Object.keys(def).forEach(function (k) { if (!String(d[k] || '').trim()) fill[k] = def[k]; });
+    if (Object.keys(fill).length) update_('Directory', d._row, fill);
+  });
   const have = readAll_('Settings').map(function (r) { return r.Key; });
   SETTINGS_SEED.forEach(function (d) { if (have.indexOf(d[0]) < 0) append_('Settings', { Key: d[0], Value: d[1], Description: d[2] }); });
   _settings = null;
@@ -633,7 +646,7 @@ function saveDirectory(rows) {
 
 function subItems_() {
   return readAll_('SubItems').map(function (x) {
-    return { id: x.ItemID, parent: x.Parent, seq: Number(x.Seq) || 1, label: x.LabelAr, name: x.SignerName, email: lc_(x.SignerEmail), alt: lc_(x.AltEmail), active: String(x.Active).toUpperCase() !== 'FALSE' };
+    return { id: x.ItemID, parent: x.Parent, seq: Number(x.Seq) || 1, label: x.LabelAr, name: x.SignerName, title: x.SignerTitle || '', email: lc_(x.SignerEmail), alt: lc_(x.AltEmail), stage: Math.max(1, Number(x.Stage) || 1), active: String(x.Active).toUpperCase() !== 'FALSE' };
   }).sort(function (a, b) { return a.parent === b.parent ? a.seq - b.seq : (a.parent < b.parent ? -1 : 1); });
 }
 /** Replaces the sub-items list (Settings). rows: [{parent,label,name,email,alt,active}] */
@@ -644,7 +657,7 @@ function saveSubItems(rows) {
     const email = lc_(r.email), alt = lc_(r.alt);
     if (keys.indexOf(r.parent) < 0) throw new Error('جهة غير صالحة للبند: ' + r.label);
     if (!isDomain_(email)) throw new Error('بريد موقّع البند يجب أن يكون @' + CONFIG.DOMAIN + ': ' + r.label);
-    if (alt && !isDomain_(alt)) throw new Error('بريد البديل يجب أن يكون @' + CONFIG.DOMAIN + ': ' + r.label);
+    if (alt && !isDomain_(alt)) throw new Error('حقل «البديل» يقبل بريداً جامعياً فقط (@' + CONFIG.DOMAIN + ') — المنصب يُكتب في حقل المنصب: ' + r.label);
     return r;
   });
   const sh = sh_('SubItems'), last = sh.getLastRow();
@@ -652,7 +665,7 @@ function saveSubItems(rows) {
   const seqs = {};
   clean.forEach(function (r) {
     seqs[r.parent] = (seqs[r.parent] || 0) + 1;
-    append_('SubItems', { ItemID: r.id || Utilities.getUuid().slice(0, 8), Parent: r.parent, Seq: seqs[r.parent], LabelAr: String(r.label).trim(), SignerName: r.name || '', SignerEmail: lc_(r.email), AltEmail: lc_(r.alt), Active: r.active === false ? 'FALSE' : 'TRUE' });
+    append_('SubItems', { ItemID: r.id || Utilities.getUuid().slice(0, 8), Parent: r.parent, Seq: seqs[r.parent], LabelAr: String(r.label).trim(), SignerName: r.name || '', SignerEmail: lc_(r.email), AltEmail: lc_(r.alt), Active: r.active === false ? 'FALSE' : 'TRUE', SignerTitle: String(r.title || '').trim(), Stage: Math.max(1, Math.min(9, Number(r.stage) || 1)) });
   });
   audit_('—', 'SUBITEMS_UPDATED', me.email, clean.length + ' items');
   return subItems_();
@@ -826,10 +839,10 @@ function createRequest(p) {
     rows.push({ d: d, inc: inc, seq: seq, name: g.name !== undefined ? g.name : d.name, title: g.title !== undefined ? g.title : d.title, email: lc_(g.email !== undefined ? g.email : d.email) });
     // sub-items of this department (signed before its head)
     const subs = p.subItems ? p.subItems.filter(function (x) { return x.parent === k; })
-      : subItems_().filter(function (x) { return x.parent === k && x.active; }).map(function (x) { return { parent: k, label: x.label, name: x.name, email: x.email, alt: x.alt, included: true }; });
+      : subItems_().filter(function (x) { return x.parent === k && x.active; }).map(function (x) { return { parent: k, label: x.label, name: x.name, title: x.title, email: x.email, alt: x.alt, stage: x.stage, included: true }; });
     subs.forEach(function (x, n) {
       rows.push({ d: { phase: 'SUB', key: k + '.' + (n + 1), labelAr: x.label, labelEn: 'Sub-item · ' + d.labelEn }, inc: inc && x.included !== false, seq: seq,
-        name: x.name || nameOf_(lc_(x.email)), title: '', email: lc_(x.email), alt: lc_(x.alt), parent: k });
+        name: x.name || nameOf_(lc_(x.email)), title: x.title || '', email: lc_(x.email), alt: lc_(x.alt), parent: k, stage: Math.max(1, Number(x.stage) || 1) });
     });
   });
   dir.filter(function (d) { return d.phase === 'FINAL'; }).forEach(function (d) {
@@ -869,7 +882,7 @@ function createRequest(p) {
       append_('Steps', {
         StepID: Utilities.getUuid().slice(0, 8), ReqID: id, Phase: x.d.phase, Key: x.d.key, LabelAr: x.d.labelAr, LabelEn: x.d.labelEn,
         Seq: x.seq, SignerName: x.name, SignerTitle: x.title, SignerEmail: x.email, Status: x.inc ? 'WAITING' : 'NA', UpdatedAt: now,
-        Parent: x.parent || '', AltEmail: x.alt || ''
+        Parent: x.parent || '', AltEmail: x.alt || '', Stage: x.parent ? x.stage || 1 : ''
       });
     });
     audit_(id, 'CREATED', me.email, MODE_AR[mode]);
@@ -907,7 +920,11 @@ function advance_(id) {
     open.filter(function (s) { return (Number(s.Seq) || 1) === minSeq && s.Status === 'WAITING'; }).forEach(function (s) {
       // a department with open sub-items waits until they are all signed; its sub-items are requested first
       const subsOpen = live.filter(function (x) { return x.Phase === 'SUB' && x.Parent === s.Key && x.Status !== 'SIGNED'; });
-      if (subsOpen.length) subsOpen.filter(function (x) { return x.Status === 'WAITING'; }).forEach(on);
+      if (subsOpen.length) {
+        // sub-items open stage by stage (e.g. «review & verification» after the other items)
+        const st = Math.min.apply(null, subsOpen.map(function (x) { return Number(x.Stage) || 1; }));
+        subsOpen.filter(function (x) { return x.Status === 'WAITING' && (Number(x.Stage) || 1) === st; }).forEach(on);
+      }
       else on(s);
     });
     return true;
@@ -1232,7 +1249,7 @@ function docHtml_(f, forPdf) {
     const proxy = s.Status === 'SIGNED' && s.AltEmail && lc_(s.SignedByAccount) === lc_(s.AltEmail) && lc_(s.SignerEmail) !== lc_(s.AltEmail);
     if (o.sub) {
       const rem = s.Status === 'NA' ? '<span class="na">لا ينطبق</span>' : '<b>' + esc_(s.LabelAr) + '</b>' + (s.Status === 'HOLD' ? '<br><b class="hold">معلّق:</b> ' : (s.Remarks ? '<br>' : '')) + esc_(s.Remarks || '').replace(/\n/g, '<br>');
-      const signer = s.Status === 'NA' ? '<span class="na">—</span>' : (proxy ? esc_(nameOf_(lc_(s.AltEmail))) + '<small>بالإنابة عن ' + esc_(s.SignerName || s.SignerEmail) + '</small>' : esc_(s.SignerName || ''));
+      const signer = s.Status === 'NA' ? '<span class="na">—</span>' : (proxy ? esc_(nameOf_(lc_(s.AltEmail))) + '<small>بالإنابة عن ' + esc_(s.SignerName || s.SignerEmail) + '</small>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : ''));
       return '<tr class="subr"><td class="num"' + hs + '>' + o.num + '</td><td class="dl"><span class="subtag">↳ بند فرعي</span></td><td class="rm">' + rem +
         '</td><td class="sn">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
     }

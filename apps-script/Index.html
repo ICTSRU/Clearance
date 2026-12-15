@@ -373,7 +373,7 @@ function resetNew() {
   const def = (B.settings.DEFAULT_MODE || 'PARALLEL');
   ($('#modes input[value=' + def + ']') || $('#modes input')).checked = true;
   ROUTE = B.directory.filter(d => d.phase === 'DEPT').map(d => ({ key: d.key, labelAr: d.labelAr, labelEn: d.labelEn, included: d.included, seq: d.seq || 1, name: d.name || '', title: d.title || '', email: d.email || '', perRequest: d.perRequest,
-    subs: (B.subItems || []).filter(x => x.parent === d.key && x.active).map(x => ({ label: x.label, name: x.name || '', email: x.email || '', alt: x.alt || '', included: true })) }));
+    subs: (B.subItems || []).filter(x => x.parent === d.key && x.active).map(x => ({ label: x.label, name: x.name || '', title: x.title || '', email: x.email || '', alt: x.alt || '', stage: x.stage || 1, included: true })) }));
   FIN = {}; B.directory.filter(d => d.phase === 'FINAL').forEach(d => FIN[d.key] = { key: d.key, labelAr: d.labelAr, labelEn: d.labelEn, included: d.included, name: d.name || '', title: d.title || '', email: d.email || '' });
   renderRoute(); renderFin();
 }
@@ -392,9 +392,9 @@ function renderRoute() {
         '<td><input data-f="email" class="en" value="' + esc(r.email) + '" placeholder="name@sr.edu.sa"></td></tr>' +
         (r.subs || []).map((x, k) => '<tr class="subrow' + (r.included && x.included ? '' : ' off') + '" data-i="' + i + '" data-k="' + k + '"><td><input type="checkbox" data-s="included" ' + (x.included ? 'checked' : '') + (r.included ? '' : ' disabled') + ' style="width:auto"></td>' +
           (ord ? '<td></td>' : '') + (mix ? '<td></td>' : '') +
-          '<td class="lbl" style="padding-right:22px">↳ ' + esc(x.label) + '<small style="color:var(--b)">بند فرعي — يُوقَّع قبل ' + esc(r.labelAr) + '</small></td>' +
-          '<td><input data-s="name" value="' + esc(x.name) + '" placeholder="اسم الموقّع"></td><td><input data-s="alt" class="en" value="' + esc(x.alt) + '" placeholder="بريد البديل (اختياري)"></td>' +
-          '<td><input data-s="email" class="en" value="' + esc(x.email) + '" placeholder="name@sr.edu.sa"></td></tr>').join('');
+          '<td class="lbl" style="padding-right:22px">↳ ' + esc(x.label) + '<small style="color:var(--b)">بند فرعي — ' + ((r.subs || []).some(y => (y.stage || 1) !== 1) ? 'المرحلة ' + (x.stage || 1) + ' — ' : '') + 'يُوقَّع قبل ' + esc(r.labelAr) + '</small></td>' +
+          '<td><input data-s="name" value="' + esc(x.name) + '" placeholder="اسم الموقّع"></td><td><input data-s="title" value="' + esc(x.title || '') + '" placeholder="المنصب"></td>' +
+          '<td><input data-s="email" class="en" value="' + esc(x.email) + '" placeholder="name@sr.edu.sa"><input data-s="alt" class="en" value="' + esc(x.alt) + '" placeholder="بديل (اختياري) @sr.edu.sa" style="margin-top:4px"></td></tr>').join('');
     }).join('');
   $$('#routeTbl tr.subrow').forEach(tr => {
     const x = ROUTE[+tr.dataset.i].subs[+tr.dataset.k];
@@ -466,7 +466,7 @@ async function submitNew(ev) {
       steps: ROUTE.map(r => ({ key: r.key, included: r.included, seq: r.seq, name: r.name, title: r.title, email: r.email }))
         .concat([{ key: 'EMPLOYEE', included: FIN.EMPLOYEE.included !== false }])
         .concat(['FINANCE_MANAGER', 'HR_MANAGER'].map(k => ({ key: k, name: FIN[k].name, title: FIN[k].title, email: FIN[k].email }))),
-      subItems: ROUTE.flatMap(r => (r.subs || []).map(x => ({ parent: r.key, label: x.label, name: x.name, email: x.email, alt: x.alt, included: r.included && x.included })))
+      subItems: ROUTE.flatMap(r => (r.subs || []).map(x => ({ parent: r.key, label: x.label, name: x.name, title: x.title, email: x.email, alt: x.alt, stage: x.stage, included: r.included && x.included })))
     };
     const badSub = p.subItems.find(x => x.included && !/@sr\.edu\.sa$/i.test(x.email));
     if (badSub) throw new Error('أدخل البريد الجامعي لموقّع البند الفرعي: ' + badSub.label);
@@ -516,12 +516,13 @@ function renderSettings() {
   if (!SUBS) SUBS = (B.subItems || []).map(x => Object.assign({}, x));
   const subRows = d => SUBS.map((x, j) => x.parent !== d.key ? '' :
     '<tr class="subrow" data-j="' + j + '"><td class="lbl" style="padding-right:22px">↳ <input data-x="label" value="' + esc(x.label) + '" placeholder="نص البند الفرعي" style="width:calc(100% - 18px)"><small style="color:var(--b)">بند فرعي — يُوقَّع قبل ' + esc(d.labelAr) + '</small></td>' +
-    '<td><input type="checkbox" data-x="active" ' + (x.active !== false ? 'checked' : '') + ' style="width:auto" title="مفعّل"></td><td></td>' +
+    '<td><input type="checkbox" data-x="active" ' + (x.active !== false ? 'checked' : '') + ' style="width:auto" title="مفعّل"></td>' +
+    '<td><input class="seq en" type="number" min="1" max="9" data-x="stage" value="' + esc(x.stage || 1) + '" title="مرحلة البند: المرحلة 2 تُفتح بعد توقيع كل بنود المرحلة 1"></td>' +
     '<td><input data-x="name" value="' + esc(x.name || '') + '" placeholder="اسم الموقّع"></td>' +
-    '<td><input data-x="alt" class="en" value="' + esc(x.alt || '') + '" placeholder="بريد البديل (يوقّع بدلاً منه)"></td>' +
+    '<td><input data-x="title" value="' + esc(x.title || '') + '" placeholder="المنصب"></td>' +
     '<td><input data-x="email" class="en" value="' + esc(x.email || '') + '" placeholder="name@sr.edu.sa"></td>' +
-    '<td><button type="button" class="btn red sm" data-del="' + j + '">حذف البند</button></td></tr>').join('');
-  $('#dirTbl').innerHTML = '<tr><th>الجهة</th><th>مشمولة افتراضياً</th><th>المرحلة (مختلط)</th><th>اسم الموقّع</th><th>المنصب <span class="hint">· بند فرعي: البديل</span></th><th>البريد الجامعي</th><th>عبارات سريعة للملاحظات</th></tr>' + D.map((d, i) =>
+    '<td><div style="display:flex;gap:6px;align-items:center"><input data-x="alt" class="en" value="' + esc(x.alt || '') + '" placeholder="بديل (اختياري) @sr.edu.sa"><button type="button" class="btn red sm" data-del="' + j + '">حذف</button></div></td></tr>').join('');
+  $('#dirTbl').innerHTML = '<tr><th>الجهة</th><th>مشمولة افتراضياً</th><th>المرحلة (مختلط) <span class="hint">· بند فرعي: مرحلته</span></th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th><th>عبارات سريعة للملاحظات <span class="hint">· بند فرعي: البديل</span></th></tr>' + D.map((d, i) =>
     '<tr data-i="' + i + '"><td class="lbl">' + esc(d.labelAr) + '<small class="en">' + esc(d.labelEn) + ' · ' + (d.phase === 'DEPT' ? 'جهة' : 'اعتماد نهائي') + '</small>' + (d.perRequest && d.key !== 'EMPLOYEE' ? '<small style="color:var(--b)">افتراضي — يمكن تعديله في كل طلب</small>' : '') + '</td>' +
     '<td>' + (d.phase === 'DEPT' ? '<input type="checkbox" data-f="included" ' + (d.included ? 'checked' : '') + ' style="width:auto">' : '—') + '</td>' +
     '<td>' + (d.phase === 'DEPT' ? '<input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + d.seq + '">' : '<span class="en">' + d.seq + '</span>') + '</td>' +
@@ -534,7 +535,7 @@ function renderSettings() {
     $$('input[data-x]', tr).forEach(inp => inp.oninput = inp.onchange = () => { x[inp.dataset.x] = inp.type === 'checkbox' ? inp.checked : inp.value.trim(); });
   });
   $$('#dirTbl [data-del]').forEach(bt => bt.onclick = () => { SUBS.splice(+bt.dataset.del, 1); renderSettings(); });
-  $$('#dirTbl [data-add]').forEach(bt => bt.onclick = () => { SUBS.push({ parent: bt.dataset.add, label: '', name: '', email: '', alt: '', active: true }); renderSettings(); });
+  $$('#dirTbl [data-add]').forEach(bt => bt.onclick = () => { SUBS.push({ parent: bt.dataset.add, label: '', name: '', title: '', email: '', alt: '', stage: 1, active: true }); renderSettings(); });
   $('#dirSave').onclick = async () => {
     const rows = $$('#dirTbl tr[data-i]').map(tr => {
       const d = D[+tr.dataset.i], g = f => { const el = $('[data-f=' + f + ']', tr); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : undefined; };

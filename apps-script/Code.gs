@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -412,11 +412,21 @@ function include(f) { return HtmlService.createHtmlOutputFromFile(f).getContent(
 /* ---- Font: Khalid Art bold for Arabic text (licensed by SRU, embedded from Fonts.gs); Latin text, e-mails and digits stay in Cairo ---- */
 const AR_RANGE = 'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF';
 const FONT_STACK = "'Khalid Art',Cairo,Tahoma,Arial,sans-serif";
-function fontFace_(forPdf) {
+const LATIN_RANGE = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+/** @font-face rules. withCairo: also embed Cairo (Latin) so the document never depends on Google Fonts — screen, print and PDF render the same. */
+function fontFace_(withCairo) {
   const F = (typeof FONT_DATA !== 'undefined') ? FONT_DATA : {};
-  const src = forPdf ? (F.khalidTtf ? "url('" + F.khalidTtf + "') format('truetype')" : '') : (F.khalidWoff2 ? "url('" + F.khalidWoff2 + "') format('woff2')" : '');
-  return "@font-face{font-family:'Khalid Art';src:local('Khalid Art bold')" + (src ? ',' + src : '') + ";font-weight:100 900;font-style:normal;font-display:block;unicode-range:" + AR_RANGE + "}";
+  const kh = F.khalidWoff2 ? ",url('" + F.khalidWoff2 + "') format('woff2')" : '';
+  return "@font-face{font-family:'Khalid Art';src:local('Khalid Art bold')" + kh + ";font-weight:100 900;font-style:normal;font-display:block;unicode-range:" + AR_RANGE + "}" +
+    (withCairo && F.cairoLatin ? "@font-face{font-family:'Cairo';src:url('" + F.cairoLatin + "') format('woff2');font-weight:200 1000;font-style:normal;font-display:block;unicode-range:" + LATIN_RANGE + "}" : '');
 }
+/** Small inline icons (SVG) — identical in every renderer, unlike ✔ / ↳ characters that fall back to emoji or other fonts. */
+const ICO = {
+  ok: '<svg class="ico" viewBox="0 0 16 16"><path d="M2.5 8.5l3.6 3.6L13.5 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  x: '<svg class="ico" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  dot: '<svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5" fill="currentColor"/></svg>',
+  sub: '<svg class="ico" viewBox="0 0 16 16"><path d="M13 3v6H4M7 5.5L3.5 9 7 12.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
 function fontCss_() { return '<style>' + fontFace_(false) + 'html{font-synthesis:none}</style>'; }
 function publicConfig_() {
   return {
@@ -788,7 +798,7 @@ function getRequest(id) {
   if (me.perms.indexOf('view') < 0 && !involves_(f.r, me.email, f.steps)) throw new Error('لا تملك صلاحية عرض هذا الطلب');
   const mine = f.steps.filter(function (s) { return canSign_(s, me.email) && (s.Status === 'PENDING' || s.Status === 'HOLD'); }).map(lightStep_);
   return {
-    req: strip_(f.r), steps: f.steps.map(lightStep_), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f, false),
+    req: strip_(f.r), steps: f.steps.map(lightStep_), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f),
     mine: mine, quick: quickMap_(), canManage: me.perms.indexOf('manage') > -1
   };
 }
@@ -1120,7 +1130,7 @@ function getSignRequest(token) {
   if (s.Status !== 'PENDING' && s.Status !== 'HOLD') return { state: 'done' };
   const f = full_(s.ReqID, true);
   return {
-    state: 'ok', step: lightStep_(s), req: strip_(f.r), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f, false),
+    state: 'ok', step: lightStep_(s), req: strip_(f.r), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f),
     quick: (directory_().find(function (d) { return d.key === s.Key; }) || {}).quick || [], saved: savedInfo_(email)
   };
 }
@@ -1230,7 +1240,7 @@ function sendReminders() {
 function makePdf_(id) {
   const f = full_(id, true);
   const name = id + '_نموذج_إخلاء_طرف_' + String(f.r.EmpName).replace(/[\\/:*?"<>|]/g, '') + '.pdf';
-  const pdf = Utilities.newBlob(docHtml_(f, true), 'text/html', id + '.html').getAs('application/pdf').setName(name);
+  const pdf = Utilities.newBlob(docHtml_(f), 'text/html', id + '.html').getAs('application/pdf').setName(name);
   const folder = DriveApp.getFolderById(f.r.FolderId);
   const old = folder.getFilesByName(name);
   while (old.hasNext()) old.next().setTrashed(true);
@@ -1249,7 +1259,9 @@ function logoSet_() {
 function logos_() { return logoSet_(); }
 
 /** HR03P document — design (A) "Purchase-Requisition style", chosen 2026-12-14. Tables only (safe for the Apps Script PDF converter). */
-function docHtml_(f, forPdf) {
+function docHtml_(f) {
+  // ONE rendering for the in-app preview, printing and the PDF (all Chromium, same HTML, same embedded fonts) → identical output.
+  const forPdf = true;
   // Single A4 page: compact tables, signature + e-stamp side by side, full signature log only in the platform view.
   const r = f.r, L = logos_(), display = setting_('SIG_DISPLAY') || 'image';
   const ORDER = DIRECTORY_SEED.map(function (x) { return x[0]; });
@@ -1258,7 +1270,7 @@ function docHtml_(f, forPdf) {
     if (s.AltEmail && s.SignedByAccount && lc_(s.SignedByAccount) === lc_(s.AltEmail) && lc_(s.SignerEmail) !== lc_(s.AltEmail)) return s.AltName || nameOf_(lc_(s.AltEmail));
     return s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : '') || String(s.SignedByAccount || '').split('@')[0];
   };
-  const stamp = function (s) { return '<div class="est"><b>✔ موقّع إلكترونياً</b><br>' + esc_(whoOf(s)) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></div>'; };
+  const stamp = function (s) { return '<div class="est"><b>' + ICO.ok + ' موقّع إلكترونياً</b><br>' + esc_(whoOf(s)) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></div>'; };
   const sigCell = function (s) {
     if (!s) return '';
     if (s.Status === 'SIGNED') {
@@ -1314,7 +1326,7 @@ function docHtml_(f, forPdf) {
     if (o.sub) {
       const rem = s.Status === 'NA' ? '<span class="na">لا ينطبق</span>' : '<b>' + esc_(s.LabelAr) + '</b>' + (s.Status === 'HOLD' ? '<br><b class="hold">معلّق:</b> ' : (s.Remarks ? '<br>' : '')) + esc_(s.Remarks || '').replace(/\n/g, '<br>');
       const signer = s.Status === 'NA' ? '<span class="na">—</span>' : (proxy ? esc_(s.AltName || nameOf_(lc_(s.AltEmail))) + (s.AltTitle ? '<small>' + esc_(s.AltTitle) + '</small>' : '') + '<small>بالإنابة عن ' + esc_(s.SignerName || s.SignerEmail) + '</small>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : ''));
-      return '<tr class="subr"><td class="num"' + hs + '>' + o.num + '</td><td class="dl"><span class="subtag">↳ بند فرعي</span></td><td class="rm">' + rem +
+      return '<tr class="subr"><td class="num"' + hs + '>' + o.num + '</td><td class="dl"><span class="subtag">' + ICO.sub + ' بند فرعي</span></td><td class="rm">' + rem +
         '</td><td class="sn">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
     }
     let rem;
@@ -1347,14 +1359,9 @@ function docHtml_(f, forPdf) {
       Math.max(0, Math.ceil(String(s.SignerTitle || '').length / 28) - 1);
   }, 0) + (r.HRNotes ? 2 + Math.ceil(String(r.HRNotes).length / 110) : 0) + Math.ceil(reasonTxt.length / 70);
   const fit = forPdf ? level.fit : (lines > 30 ? 'fit2' : (lines > 20 ? 'fit1' : ''));
-  const verif = forPdf ? '' : f.steps.filter(function (s) { return s.Status === 'SIGNED'; }).map(function (s) {
-    return '<tr><td>' + esc_(s.LabelAr) + '</td><td>' + esc_(whoOf(s)) + '</td><td class="en">' + esc_(s.SignedByAccount) + '</td><td class="en">' + fmtDT_(s.SignedAt) +
-      '</td><td>' + esc_(METHOD_AR[s.Method] || s.Method) + '</td><td class="en hash">' + esc_(String(s.Hash || '').slice(0, 20)) + '…</td></tr>';
-  }).join('');
-  const fonts = forPdf ? '' : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">';
   const css =
-    fontFace_(true) + '@page{size:A4;margin:8mm}html{font-synthesis:none}body{font-family:' + FONT_STACK + ';color:#111;font-size:10px;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-    'table{width:100%;border-collapse:collapse}.en{direction:ltr;unicode-bidi:isolate}small{display:block;font-weight:500;color:#666;font-size:8px;line-height:1.25}' +
+    fontFace_(true) + '@page{size:A4;margin:0}html{font-synthesis:none}body{font-family:' + FONT_STACK + ';color:#111;font-size:10px;margin:0;padding:8mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    '.ico{width:1em;height:1em;vertical-align:-.15em;display:inline-block}table{width:100%;border-collapse:collapse}.en{direction:ltr;unicode-bidi:isolate}small{display:block;font-weight:500;color:#666;font-size:8px;line-height:1.25}' +
     '.pg>tbody>tr>td{vertical-align:top;border:none;padding:0}.side{width:15px;text-align:center;vertical-align:middle!important;border-left:1px dashed #bbb!important}.side img{width:12px}.main{padding-right:6px!important}' +
     // top (option 3)
     '.c3t td{border:none;vertical-align:middle;padding:0}.c3t img{height:40px}.c3ttl{text-align:left}.c3ttl b{display:block;font-size:18px;font-weight:800;color:#3a1464;line-height:1.2}.c3ttl i{display:block;font-style:normal;font-size:10.5px;color:#444;direction:ltr;font-weight:700}' +
@@ -1384,14 +1391,13 @@ function docHtml_(f, forPdf) {
     '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
     '.subr td{background:#fafbf7}.subr .num{color:#6b5a80;font-size:9px}.subtag{font-size:9px;color:#6b5a80;font-weight:700}.subr .rm b{color:#1f5f2a}' +
     '.notes td{font-size:9.5px;line-height:1.35}' +
-    '.vf td,.vf th{font-size:8px;padding:1px 4px}.vf td{color:#333}.hash{font-family:monospace;font-size:7.5px}' +
     '.foot{margin-top:6px;border-top:1px solid #999}.foot td{border:none;font-size:7.5px;color:#555;padding:2px 0 0}' +
     // automatic tightening for long content
     '.fit1 .rm,.fit1 .notes td{font-size:8.8px;line-height:1.25}.fit1 .si{max-height:26px}.fit1 .c3kv td{font-size:9px}' +
     '.fit2 .rm,.fit2 .notes td{font-size:7.8px;line-height:1.15}.fit2 .si{max-height:21px;max-width:84px}.fit2 small{font-size:7px}.fit2 .dl,.fit2 .sn{font-size:8.5px}.fit2 .est{font-size:6px}';
   // Top part — option 3 (identity band + info strip + employee card)
   const stCls = r.Status === 'COMPLETED' ? 'ok' : (r.Status === 'CANCELLED' ? 'cx' : 'wip');
-  const stIcon = r.Status === 'COMPLETED' ? '✔ ' : (r.Status === 'CANCELLED' ? '✕ ' : '● ');
+  const stIcon = (r.Status === 'COMPLETED' ? ICO.ok : (r.Status === 'CANCELLED' ? ICO.x : ICO.dot)) + ' ';
   const cell = function (ar, en, v, span) { return '<td class="gk">' + ar + '<span class="en">' + en + '</span></td><td class="gv"' + (span ? ' colspan="' + span + '"' : '') + '>' + v + '</td>'; };
   const kv = function (ar, en, v, span) { return '<td class="c3k">' + ar + '<span class="en">' + en + '</span></td><td class="c3v"' + (span ? ' colspan="' + span + '"' : '') + '>' + v + '</td>'; };
   const main =
@@ -1417,11 +1423,9 @@ function docHtml_(f, forPdf) {
     '<tr><td class="lbl"' + (stretch ? ' style="height:' + FIN_SIG + 'px"' : '') + '>التوقيع</td>' + fin.map(function (s) { return '<td class="sg">' + sigCell(s) + '</td>'; }).join('') + '</tr>' +
     '<tr><td class="lbl">التاريخ</td>' + fin.map(function (s) { return '<td class="dt">' + (s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? ' · ' + hijri_(s.SignedAt) : '') : '') + '</td>'; }).join('') + '</tr></table>' +
     (r.HRNotes ? '<table class="band grey notes"><tr><td><b>ملاحظات رأس المال البشري:</b> ' + esc_(r.HRNotes) + '</td></tr></table>' : '') +
-    (verif ? '<table class="band grey vf"><tr><th class="cap" colspan="6">سجل التوثيق الإلكتروني / <span class="en">Electronic signature log</span></th></tr>' +
-      '<tr class="sub"><th>الجهة</th><th>الموقّع</th><th>الحساب الجامعي</th><th>الوقت</th><th>الطريقة</th><th>بصمة SHA-256</th></tr>' + verif + '</table>' : '') +
     '<table class="foot"><tr><td>' + CONFIG.APP_TITLE + ' · v' + APP_VERSION + ' · ' + esc_(r.FormRef || 'HR03P') + '</td><td style="text-align:center">الحالة: ' + esc_(statusTxt) +
-    '</td><td style="text-align:left">وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني' + (forPdf ? '، وسجل التوثيق الكامل محفوظ في المنصة' : ' وبصمة SHA-256') + '</td></tr></table>';
-  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">' + fonts + '<style>' + css + '</style></head><body class="' + fit + '">' +
+    '</td><td style="text-align:left">وثيقة إلكترونية — التواقيع موثقة بالحساب الجامعي والختم الزمني</td></tr></table>';
+  return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><style>' + css + '</style></head><body class="' + fit + '">' +
     '<table class="pg"><tr><td class="side">' + (L.sideNote ? '<img src="' + L.sideNote + '" alt="">' : '') + '</td><td class="main">' + main + '</td></tr></table></body></html>';
 }
 

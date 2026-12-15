@@ -5,7 +5,7 @@
 :root{--p:#501e8c;--pd:#3a1464;--pl:#f0ebf8;--b:#0a6eaa;--bl:#e6f3fa;--bg:#f7f5fb;--ink:#241436;--mut:#6b5a80;
 --bd:rgba(80,30,140,.12);--ok:#1e7d4f;--okl:#e5f5ec;--warn:#b26b00;--warnl:#fff4e0;--err:#b3261e;--errl:#fdecea;--r:4px}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,Tahoma,Arial,sans-serif;font-size:14px}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Khalid Art',Cairo,Tahoma,Arial,sans-serif;font-size:14px}
 body{direction:rtl}
 a{color:var(--b)}
 .en{direction:ltr;unicode-bidi:isolate}
@@ -32,7 +32,7 @@ background-size:520px 200px;animation:sruDrift 40s linear infinite}
 .userchip{background:rgba(255,255,255,.14);border-radius:20px;padding:5px 12px;font-size:12px}
 
 nav.tabs{background:#fff;border-bottom:1px solid var(--bd);display:flex;gap:2px;padding:0 16px;overflow-x:auto;position:sticky;top:0;z-index:20}
-nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 13.5px Cairo,Tahoma;color:var(--mut);cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 13.5px 'Khalid Art',Cairo,Tahoma;color:var(--mut);cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center}
 nav.tabs button.on{color:var(--p);border-bottom-color:var(--p)}
 nav.tabs button svg{width:16px;height:16px}
 
@@ -44,10 +44,10 @@ main{max-width:1240px;margin:18px auto;padding:0 16px;min-height:60vh}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .f label{display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:var(--ink)}
 .f label .rq{color:var(--err)}
-input,select,textarea{width:100%;border:1px solid #d6cce6;border-radius:var(--r);padding:8px 10px;font:14px Cairo,Tahoma;background:#fff;color:var(--ink)}
+input,select,textarea{width:100%;border:1px solid #d6cce6;border-radius:var(--r);padding:8px 10px;font:14px 'Khalid Art',Cairo,Tahoma;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(80,30,140,.25);border-color:var(--p)}
 textarea{min-height:64px;resize:vertical}
-.btn{border:1px solid var(--p);background:var(--p);color:#fff;border-radius:var(--r);padding:8px 16px;font:700 13.5px Cairo,Tahoma;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn{border:1px solid var(--p);background:var(--p);color:#fff;border-radius:var(--r);padding:8px 16px;font:700 13.5px 'Khalid Art',Cairo,Tahoma;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{background:var(--pd)}
 .btn.ghost{background:#fff;color:var(--p)}.btn.ghost:hover{background:var(--pl)}
 .btn.blue{background:var(--b);border-color:var(--b)}
@@ -187,7 +187,7 @@ footer .sup a{color:#bfe6ff}
 .dec-o{display:flex;gap:10px;align-items:center;border:1px solid var(--bd);border-radius:6px;padding:10px 12px;cursor:pointer;font-weight:600;font-size:13.5px}
 .dec-o input{width:auto}.dec-o.ok:has(input:checked){border-color:var(--ok);background:var(--okl)}.dec-o.hl:has(input:checked){border-color:var(--err);background:var(--errl)}
 .qr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.qchip{border:1px solid #c9bde0;background:#fff;color:var(--pd);border-radius:20px;padding:3px 10px;font:600 12px Cairo,Tahoma;cursor:pointer}
+.qchip{border:1px solid #c9bde0;background:#fff;color:var(--pd);border-radius:20px;padding:3px 10px;font:600 12px 'Khalid Art',Cairo,Tahoma;cursor:pointer}
 .qchip:hover{background:var(--pl)}
 
 /* ===== Route builder ===== */

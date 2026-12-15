@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.9';
+const APP_VERSION = '3.0';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -409,6 +409,15 @@ function getAppUrl() { return ScriptApp.getService().getUrl(); }
 /** Google account chooser limited to the university domain, returning to the platform. */
 function switchUrl_() { return 'https://accounts.google.com/AccountChooser?hd=' + CONFIG.DOMAIN + '&continue=' + encodeURIComponent(getAppUrl()); }
 function include(f) { return HtmlService.createHtmlOutputFromFile(f).getContent(); }
+/* ---- Font: Khalid Art bold for Arabic text (licensed by SRU, embedded from Fonts.gs); Latin text, e-mails and digits stay in Cairo ---- */
+const AR_RANGE = 'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF';
+const FONT_STACK = "'Khalid Art',Cairo,Tahoma,Arial,sans-serif";
+function fontFace_(forPdf) {
+  const F = (typeof FONT_DATA !== 'undefined') ? FONT_DATA : {};
+  const src = forPdf ? (F.khalidTtf ? "url('" + F.khalidTtf + "') format('truetype')" : '') : (F.khalidWoff2 ? "url('" + F.khalidWoff2 + "') format('woff2')" : '');
+  return "@font-face{font-family:'Khalid Art';src:local('Khalid Art bold')" + (src ? ',' + src : '') + ";font-weight:100 900;font-style:normal;font-display:block;unicode-range:" + AR_RANGE + "}";
+}
+function fontCss_() { return '<style>' + fontFace_(false) + 'html{font-synthesis:none}</style>'; }
 function publicConfig_() {
   return {
     appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
@@ -1344,7 +1353,7 @@ function docHtml_(f, forPdf) {
   }).join('');
   const fonts = forPdf ? '' : '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">';
   const css =
-    '@page{size:A4;margin:8mm}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#111;font-size:10px;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+    fontFace_(true) + '@page{size:A4;margin:8mm}html{font-synthesis:none}body{font-family:' + FONT_STACK + ';color:#111;font-size:10px;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     'table{width:100%;border-collapse:collapse}.en{direction:ltr;unicode-bidi:isolate}small{display:block;font-weight:500;color:#666;font-size:8px;line-height:1.25}' +
     '.pg>tbody>tr>td{vertical-align:top;border:none;padding:0}.side{width:15px;text-align:center;vertical-align:middle!important;border-left:1px dashed #bbb!important}.side img{width:12px}.main{padding-right:6px!important}' +
     // top (option 3)
@@ -1606,7 +1615,7 @@ function saveSetting(key, value) {
 
 /* ============================ Mail ============================ */
 function mailWrap_(title, inner) {
-  return '<div dir="rtl" style="font-family:Tahoma,Arial;max-width:620px;margin:auto;border:1px solid #e3dcef;border-radius:6px;overflow:hidden">' +
+  return '<div dir="rtl" style="font-family:\'Khalid Art bold\',\'Khalid Art\',Tahoma,Arial;max-width:620px;margin:auto;border:1px solid #e3dcef;border-radius:6px;overflow:hidden">' +
     '<div style="background:linear-gradient(110deg,#501e8c,#4a1f8a,#2b3f9e);color:#fff;padding:16px 20px"><div style="font-size:12px;opacity:.85">جامعة سليمان الراجحي · منصة إخلاء الطرف · ITOC</div>' +
     '<div style="font-size:18px;font-weight:bold;margin-top:4px">' + esc_(title) + '</div></div>' +
     '<div style="padding:18px 20px;color:#241436;line-height:1.9">' + inner + '</div>' +

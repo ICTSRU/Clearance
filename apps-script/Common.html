@@ -177,6 +177,7 @@ const METHOD_AR = { DRAW: 'مرسوم', UPLOAD: 'صورة', SAVED: 'محفوظ',
 function d10(x) { return x ? String(x).slice(0, 10) : ''; }
 function dt16(x) { return x ? String(x).replace('T', ' ').slice(0, 16) : ''; }
 function today() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function stepLabel(s) { return s.Phase === 'SUB' ? (s.ParentLabel || '') + ' › ' + s.LabelAr : s.LabelAr; }
 function chip(st) { return '<span class="chip st-' + esc(st) + '">' + esc(STATUS_AR[st] || st) + '</span>'; }
 function schip(st) { return '<span class="chip ss-' + esc(st) + '">' + esc(STEP_AR[st] || st) + '</span>'; }
 function icons() { try { lucide.createIcons(); } catch (e) { } }
@@ -213,15 +214,16 @@ function renderGroups(groups) {
 /* ============ لوحة التوقيع — sign panel (dept: clear / hold · final: approve) ============ */
 function SignPanel(host, step, o) {
   o = o || {};
-  const dept = step.Phase === 'DEPT', emp = step.Key === 'EMPLOYEE';
+  const sub = step.Phase === 'SUB', dept = step.Phase === 'DEPT' || sub, emp = step.Key === 'EMPLOYEE';
   const quick = (o.quick || []);
-  const holdTxt = dept ? 'تعليق الإخلاء — توجد مستحقات / ملاحظات لم تُستكمل' : 'تعليق مع ملاحظات (إعادة للمعالجة)';
-  const okTxt = dept ? 'إخلاء الطرف من جهتنا — لا توجد مستحقات مانعة' : (emp ? 'أقرّ بصحة البيانات وأوقّع على نموذج إخلاء الطرف' : 'اعتماد نموذج إخلاء الطرف');
-  host.innerHTML = '<div class="card signp"><h3><i data-lucide="pen-line"></i>' + esc(o.title || ('توقيعك بصفتك: ' + step.LabelAr)) + '</h3>' +
+  const holdTxt = sub ? 'تعليق — لم يكتمل هذا البند بعد' : (dept ? 'تعليق الإخلاء — توجد مستحقات / ملاحظات لم تُستكمل' : 'تعليق مع ملاحظات (إعادة للمعالجة)');
+  const okTxt = sub ? 'تم — ' + step.LabelAr : (dept ? 'إخلاء الطرف من جهتنا — لا توجد مستحقات مانعة' : (emp ? 'أقرّ بصحة البيانات وأوقّع على نموذج إخلاء الطرف' : 'اعتماد نموذج إخلاء الطرف'));
+  host.innerHTML = '<div class="card signp"><h3><i data-lucide="pen-line"></i>' + esc(o.title || (sub ? 'توقيعك على البند: ' + step.LabelAr + ' — قبل توقيع ' + step.ParentLabel : 'توقيعك بصفتك: ' + step.LabelAr)) + '</h3>' +
+    (sub && step.AltEmail && String(o.me || '').toLowerCase() === String(step.AltEmail).toLowerCase() && String(step.SignerEmail).toLowerCase() !== String(o.me || '').toLowerCase() ? '<div class="ackbox" style="margin-top:0">توقّع هنا <b>بالإنابة</b> عن ' + esc(step.SignerName || step.SignerEmail) + '، وسيظهر ذلك في النموذج.</div>' : '') +
     (step.Status === 'HOLD' ? '<div class="ackbox" style="border-color:var(--err);background:var(--errl)"><b>هذه الجهة علّقت الإخلاء سابقاً:</b> ' + esc(step.Remarks) + '<br>بعد معالجة الملاحظات اختر «إخلاء الطرف» ووقّع.</div>' : '') +
     (o.inPerson ? '' : '<div class="dec"><label class="dec-o ok"><input type="radio" name="dec" value="CLEARED" checked><span>' + okTxt + '</span></label>' +
       (emp ? '' : '<label class="dec-o hl"><input type="radio" name="dec" value="HOLD"><span>' + holdTxt + '</span></label>') + '</div>') +
-    '<div class="f" style="margin-top:10px"><label>الملاحظات <span class="hint">' + (dept ? '(تظهر في عمود «ملاحظات» في النموذج)' : '(اختياري)') + '</span></label>' +
+    '<div class="f" style="margin-top:10px"><label>الملاحظات <span class="hint">' + (sub ? '(اختياري — تظهر تحت البند في النموذج)' : (dept ? '(تظهر في عمود «ملاحظات» في النموذج)' : '(اختياري)')) + '</span></label>' +
     (quick.length ? '<div class="qr">' + quick.map(q => '<button type="button" class="qchip">' + esc(q) + '</button>').join('') + '</div>' : '') +
     '<textarea class="rem" placeholder="مثال: تم سحب الجهاز وملحقاته · تم إغلاق الحسابات الجامعية">' + esc(step.Status === 'HOLD' ? step.Remarks : '') + '</textarea></div>' +
     '<div class="sgw" style="margin-top:10px"></div>' +

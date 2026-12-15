@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const s = r.step, q = r.req;
     M.innerHTML = renderPipeline(r.pipeline) +
       '<div class="card"><h3><i data-lucide="user-round"></i>طلب إخلاء طرف <span class="en">' + esc(q.ReqID) + '</span></h3><div class="grid">' +
-      [['الموظف', q.EmpName], ['الرقم الوظيفي', q.EmpNo], ['الإدارة', q.Dept], ['الوظيفة', q.JobTitle], ['آخر يوم عمل', d10(q.LastWorkDay)], ['سبب ترك العمل', q.Reason], ['القائم بالأعمال', q.ActingEmployee || '—'], ['جهتك', s.LabelAr]]
+      [['الموظف', q.EmpName], ['الرقم الوظيفي', q.EmpNo], ['الإدارة', q.Dept], ['الوظيفة', q.JobTitle], ['آخر يوم عمل', d10(q.LastWorkDay)], ['سبب ترك العمل', q.Reason], ['القائم بالأعمال', q.ActingEmployee || '—'], [s.Phase === 'SUB' ? 'البند المطلوب' : 'جهتك', stepLabel(s)]]
         .map(x => '<div><div class="hint">' + x[0] + '</div><b>' + esc(x[1]) + '</b></div>').join('') + '</div></div>' +
       '<div id="sp"></div>' +
       '<div class="card"><h3><i data-lucide="file-text"></i>نموذج إخلاء طرف — HR03P</h3><iframe class="docframe" id="doc"></iframe></div>';

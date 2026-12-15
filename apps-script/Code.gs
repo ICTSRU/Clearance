@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -139,7 +139,7 @@ function departmentsFlat_() {
 }
 
 /** Sheet schema — must match the Google Sheet tabs (setup() repairs headers). */
-const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt", "PinHash", "PinSalt", "FailCount", "LockedUntil", "PinSetAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
+const HEAD = {"Requests": ["ReqID", "CreatedAt", "CreatedBy", "Status", "Mode", "EmpName", "EmpNo", "EmpEmail", "EmpMobile", "JobTitle", "Dept", "Section", "JoiningDate", "LastWorkDay", "ClearanceStartDate", "Reason", "ReasonDetails", "ActingEmployee", "ActingEmail", "HRNotes", "StepsTotal", "StepsSigned", "CurrentStepLabel", "CompletedAt", "PdfUrl", "FolderId", "FolderUrl", "CancelledReason", "UpdatedAt", "AppVersion", "FormRef", "EmpPersonalEmail"], "Steps": ["StepID", "ReqID", "Phase", "Key", "LabelAr", "LabelEn", "Seq", "SignerName", "SignerTitle", "SignerEmail", "Status", "Decision", "Remarks", "RequestedAt", "SignedAt", "SignedByAccount", "Method", "FileId", "Hash", "Token", "RemindedAt", "UpdatedAt", "Parent", "AltEmail"], "SubItems": ["ItemID", "Parent", "Seq", "LabelAr", "SignerName", "SignerEmail", "AltEmail", "Active"], "Directory": ["Key", "LabelAr", "LabelEn", "Phase", "Seq", "Included", "SignerName", "SignerTitle", "SignerEmail", "QuickRemarks", "PerRequest"], "Users": ["Email", "Name", "Role", "Active", "AddedAt", "Department", "UpdatedAt", "UpdatedBy"], "AccessRequests": ["Timestamp", "Email", "Note", "Status", "Role", "DecidedBy", "DecidedAt"], "SavedSignatures": ["Email", "Name", "FileId", "UpdatedAt", "PinHash", "PinSalt", "FailCount", "LockedUntil", "PinSetAt"], "Settings": ["Key", "Value", "Description"], "AuditLog": ["Timestamp", "ReqID", "Action", "By", "Details"], "AccessLog": ["Timestamp", "Email", "Date", "Time", "Action"]};
 const DIRECTORY_SEED = [
  [
   "LINE_MANAGER",
@@ -285,6 +285,13 @@ const DIRECTORY_SEED = [
   "FALSE"
  ]
 ];
+/** Sub-items signed BEFORE their department's head (e.g. IT: device returned, accounts disabled). Editable in Settings. */
+const SUBITEMS_SEED = [
+  ['IT', 1, 'تم سحب الجهاز وملحقاته', '', 'm.omar@sr.edu.sa', 'm.mahdy@sr.edu.sa'],
+  ['IT', 2, 'تم إيقاف الحسابات الجامعية', '', 'n.nawaz@sr.edu.sa', 'm.mahdy@sr.edu.sa']
+];
+const PARENT_LABEL = {}; DIRECTORY_SEED.forEach(function (x) { PARENT_LABEL[x[0]] = x[1]; });
+function subLabel_(s) { return s.Phase === 'SUB' ? (PARENT_LABEL[s.Parent] || s.Parent) + ' › ' + s.LabelAr : s.LabelAr; }
 const SETTINGS_SEED = [
  [
   "ACCESS_MODE",
@@ -429,6 +436,13 @@ function setup() {
     const o = {}; HEAD.Directory.forEach(function (k, i) { o[k] = r[i]; });
     append_('Directory', o);
   });
+  const pr = PropertiesService.getScriptProperties();
+  if (!pr.getProperty('SUBITEMS_SEEDED')) {
+    if (!readAll_('SubItems').length) SUBITEMS_SEED.forEach(function (x) {
+      append_('SubItems', { ItemID: Utilities.getUuid().slice(0, 8), Parent: x[0], Seq: x[1], LabelAr: x[2], SignerName: x[3], SignerEmail: x[4], AltEmail: x[5], Active: 'TRUE' });
+    });
+    pr.setProperty('SUBITEMS_SEEDED', '1');
+  }
   const have = readAll_('Settings').map(function (r) { return r.Key; });
   SETTINGS_SEED.forEach(function (d) { if (have.indexOf(d[0]) < 0) append_('Settings', { Key: d[0], Value: d[1], Description: d[2] }); });
   _settings = null;
@@ -617,13 +631,40 @@ function saveDirectory(rows) {
   return directory_().map(function (d) { delete d._row; return d; });
 }
 
+function subItems_() {
+  return readAll_('SubItems').map(function (x) {
+    return { id: x.ItemID, parent: x.Parent, seq: Number(x.Seq) || 1, label: x.LabelAr, name: x.SignerName, email: lc_(x.SignerEmail), alt: lc_(x.AltEmail), active: String(x.Active).toUpperCase() !== 'FALSE' };
+  }).sort(function (a, b) { return a.parent === b.parent ? a.seq - b.seq : (a.parent < b.parent ? -1 : 1); });
+}
+/** Replaces the sub-items list (Settings). rows: [{parent,label,name,email,alt,active}] */
+function saveSubItems(rows) {
+  const me = needPerm_('settings');
+  const keys = DIRECTORY_SEED.filter(function (x) { return x[3] === 'DEPT'; }).map(function (x) { return x[0]; });
+  const clean = (rows || []).filter(function (r) { return r && String(r.label || '').trim(); }).map(function (r) {
+    const email = lc_(r.email), alt = lc_(r.alt);
+    if (keys.indexOf(r.parent) < 0) throw new Error('جهة غير صالحة للبند: ' + r.label);
+    if (!isDomain_(email)) throw new Error('بريد موقّع البند يجب أن يكون @' + CONFIG.DOMAIN + ': ' + r.label);
+    if (alt && !isDomain_(alt)) throw new Error('بريد البديل يجب أن يكون @' + CONFIG.DOMAIN + ': ' + r.label);
+    return r;
+  });
+  const sh = sh_('SubItems'), last = sh.getLastRow();
+  if (last > 1) sh.getRange(2, 1, last - 1, HEAD.SubItems.length).clearContent();
+  const seqs = {};
+  clean.forEach(function (r) {
+    seqs[r.parent] = (seqs[r.parent] || 0) + 1;
+    append_('SubItems', { ItemID: r.id || Utilities.getUuid().slice(0, 8), Parent: r.parent, Seq: seqs[r.parent], LabelAr: String(r.label).trim(), SignerName: r.name || '', SignerEmail: lc_(r.email), AltEmail: lc_(r.alt), Active: r.active === false ? 'FALSE' : 'TRUE' });
+  });
+  audit_('—', 'SUBITEMS_UPDATED', me.email, clean.length + ' items');
+  return subItems_();
+}
+
 /* ============================ Bootstrap & reads ============================ */
 function getBootstrap() {
   const me = anyDomainUser_();
   if (!me.perms.length) throw new Error('لا تملك صلاحية الدخول');
   return {
     me: me, perms: me.perms, permLabels: PERMS, roleLabels: ROLE_LABELS,
-    directory: directory_().map(function (d) { delete d._row; return d; }),
+    directory: directory_().map(function (d) { delete d._row; return d; }), subItems: subItems_(),
     settings: settingsObj_(), deptGroups: SRU_DEPARTMENTS.groups, reasons: REASONS,
     saved: savedInfo_(me.email), url: getAppUrl(), version: APP_VERSION,
     sheetUrl: me.perms.indexOf('settings') > -1 ? ss_().getUrl() : '',
@@ -634,13 +675,14 @@ function getBootstrap() {
 
 function involves_(r, email, steps) {
   return lc_(r.EmpEmail) === email || lc_(r.CreatedBy) === email ||
-    steps.some(function (s) { return s.ReqID === r.ReqID && lc_(s.SignerEmail) === email && s.Status !== 'NA'; });
+    steps.some(function (s) { return s.ReqID === r.ReqID && (lc_(s.SignerEmail) === email || (s.AltEmail && lc_(s.AltEmail) === email)) && s.Status !== 'NA'; });
 }
 function lightStep_(s) {
   return {
     StepID: s.StepID, ReqID: s.ReqID, Phase: s.Phase, Key: s.Key, LabelAr: s.LabelAr, LabelEn: s.LabelEn, Seq: s.Seq,
     SignerName: s.SignerName, SignerTitle: s.SignerTitle, SignerEmail: s.SignerEmail, Status: s.Status, Decision: s.Decision,
-    Remarks: s.Remarks, RequestedAt: s.RequestedAt, SignedAt: s.SignedAt, Method: s.Method, SignedByAccount: s.SignedByAccount
+    Remarks: s.Remarks, RequestedAt: s.RequestedAt, SignedAt: s.SignedAt, Method: s.Method, SignedByAccount: s.SignedByAccount,
+    Parent: s.Parent || '', ParentLabel: s.Parent ? (PARENT_LABEL[s.Parent] || s.Parent) : '', AltEmail: s.AltEmail || ''
   };
 }
 function listRequests() {
@@ -660,10 +702,12 @@ function req_(id) {
 }
 function stepsOf_(id) {
   return readAll_('Steps').filter(function (s) { return s.ReqID === id; }).sort(function (a, b) {
-    if (a.Phase !== b.Phase) return a.Phase === 'DEPT' ? -1 : 1;
+    const P = { DEPT: 0, SUB: 1, FINAL: 2 };
+    if (a.Phase !== b.Phase) return (P[a.Phase] || 0) - (P[b.Phase] || 0);
     return (Number(a.Seq) || 1) - (Number(b.Seq) || 1) || a._row - b._row;
   });
 }
+function canSign_(s, email) { return lc_(s.SignerEmail) === email || (!!s.AltEmail && lc_(s.AltEmail) === email); }
 function full_(id, withImages) {
   const r = req_(id), steps = stepsOf_(id);
   if (withImages) steps.forEach(function (s) {
@@ -677,7 +721,7 @@ function getRequest(id) {
   const me = anyDomainUser_();
   const f = full_(id, true);
   if (me.perms.indexOf('view') < 0 && !involves_(f.r, me.email, f.steps)) throw new Error('لا تملك صلاحية عرض هذا الطلب');
-  const mine = f.steps.filter(function (s) { return lc_(s.SignerEmail) === me.email && (s.Status === 'PENDING' || s.Status === 'HOLD'); }).map(lightStep_);
+  const mine = f.steps.filter(function (s) { return canSign_(s, me.email) && (s.Status === 'PENDING' || s.Status === 'HOLD'); }).map(lightStep_);
   return {
     req: strip_(f.r), steps: f.steps.map(lightStep_), pipeline: pipeline_(f.r, f.steps), html: docHtml_(f, false),
     mine: mine, quick: quickMap_(), canManage: me.perms.indexOf('manage') > -1
@@ -709,7 +753,7 @@ function pipeline_(r, steps) {
 
   // current + next
   const pend = live.filter(function (s) { return s.Status === 'PENDING' || s.Status === 'HOLD'; });
-  const current = pend.map(function (s) { return { label: s.LabelAr, who: s.SignerName || s.SignerEmail || '', status: s.Status }; });
+  const current = pend.map(function (s) { return { label: subLabel_(s), who: s.SignerName || s.SignerEmail || '', status: s.Status }; });
   const next = [];
   if (r.Status === 'IN_DEPTS') {
     const waitSeqs = dept.filter(function (s) { return s.Status === 'WAITING'; }).map(function (s) { return Number(s.Seq) || 1; })
@@ -725,7 +769,14 @@ function pipeline_(r, steps) {
   // dept groups for the diagram
   const seqs = dept.map(function (s) { return Number(s.Seq) || 1; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
   const groups = seqs.map(function (q) {
-    return { seq: q, items: dept.filter(function (s) { return (Number(s.Seq) || 1) === q; }).map(function (s) { return { label: s.LabelAr, status: s.Status, who: s.SignerName, at: s.SignedAt }; }) };
+    return { seq: q, items: dept.filter(function (s) { return (Number(s.Seq) || 1) === q; }).map(function (s) {
+      const subs = live.filter(function (x) { return x.Phase === 'SUB' && x.Parent === s.Key; });
+      const sd = subs.filter(function (x) { return x.Status === 'SIGNED'; }).length;
+      const subOpen = subs.length && sd < subs.length;
+      const subHold = subs.some(function (x) { return x.Status === 'HOLD'; });
+      return { label: s.LabelAr, status: subHold ? 'HOLD' : (subOpen && subs.some(function (x) { return x.Status === 'PENDING'; }) ? 'PENDING' : s.Status),
+        who: subOpen ? 'البنود الفرعية ' + sd + '/' + subs.length : s.SignerName, at: s.SignedAt };
+    }) };
   });
   return { stages: stages, current: current, next: next, groups: groups, mode: r.Mode, status: r.Status, signed: signed(live), total: live.length };
 }
@@ -758,6 +809,7 @@ function createRequest(p) {
   if (!p.reason) throw new Error('سبب ترك العمل مطلوب');
   if (p.reason === 'أخرى' && !p.reasonDetails) throw new Error('وضّح سبب ترك العمل');
   if (e.email && !/@/.test(e.email)) throw new Error('بريد الموظف غير صحيح');
+  if (e.personalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.personalEmail).trim())) throw new Error('البريد الشخصي للموظف غير صحيح');
   const mode = ['PARALLEL', 'SEQUENTIAL', 'MIXED'].indexOf(p.mode) > -1 ? p.mode : 'PARALLEL';
   const dir = directory_();
   const given = {}; (p.steps || []).forEach(function (s) { given[s.key] = s; });
@@ -772,6 +824,13 @@ function createRequest(p) {
     let seq = 1;
     if (inc) { order++; seq = mode === 'PARALLEL' ? 1 : (mode === 'SEQUENTIAL' ? order : Math.max(1, Number(g.seq) || 1)); }
     rows.push({ d: d, inc: inc, seq: seq, name: g.name !== undefined ? g.name : d.name, title: g.title !== undefined ? g.title : d.title, email: lc_(g.email !== undefined ? g.email : d.email) });
+    // sub-items of this department (signed before its head)
+    const subs = p.subItems ? p.subItems.filter(function (x) { return x.parent === k; })
+      : subItems_().filter(function (x) { return x.parent === k && x.active; }).map(function (x) { return { parent: k, label: x.label, name: x.name, email: x.email, alt: x.alt, included: true }; });
+    subs.forEach(function (x, n) {
+      rows.push({ d: { phase: 'SUB', key: k + '.' + (n + 1), labelAr: x.label, labelEn: 'Sub-item · ' + d.labelEn }, inc: inc && x.included !== false, seq: seq,
+        name: x.name || nameOf_(lc_(x.email)), title: '', email: lc_(x.email), alt: lc_(x.alt), parent: k });
+    });
   });
   dir.filter(function (d) { return d.phase === 'FINAL'; }).forEach(function (d) {
     const g = given[d.key] || {};
@@ -785,6 +844,7 @@ function createRequest(p) {
   if (!rows.some(function (x) { return x.d.phase === 'DEPT' && x.inc; })) throw new Error('اختر جهة واحدة على الأقل للتوقيع');
   rows.forEach(function (x) {
     if (!x.inc || x.d.key === 'EMPLOYEE') return;
+    if (x.alt && !isDomain_(x.alt)) throw new Error('بريد البديل يجب أن يكون @' + CONFIG.DOMAIN + ': ' + x.d.labelAr);
     if (!x.email) throw new Error('حدد البريد الجامعي لموقّع: ' + x.d.labelAr);
     if (!isDomain_(x.email)) throw new Error('بريد الموقّع يجب أن يكون @' + CONFIG.DOMAIN + ': ' + x.d.labelAr);
   });
@@ -802,12 +862,14 @@ function createRequest(p) {
       EmpName: e.name, EmpNo: e.empNo, EmpEmail: lc_(e.email), EmpMobile: e.mobile, JobTitle: e.jobTitle, Dept: e.dept, Section: e.section,
       JoiningDate: e.joiningDate, LastWorkDay: p.lastWorkDay, ClearanceStartDate: p.clearanceStartDate, Reason: p.reason, ReasonDetails: p.reasonDetails,
       ActingEmployee: (p.acting || {}).name, ActingEmail: lc_((p.acting || {}).email), HRNotes: p.notes,
-      FolderId: folder.getId(), FolderUrl: folder.getUrl(), UpdatedAt: now, AppVersion: APP_VERSION, FormRef: setting_('FORM_REF') || 'HR03P'
+      FolderId: folder.getId(), FolderUrl: folder.getUrl(), UpdatedAt: now, AppVersion: APP_VERSION, FormRef: setting_('FORM_REF') || 'HR03P',
+      EmpPersonalEmail: lc_(e.personalEmail)
     });
     rows.forEach(function (x) {
       append_('Steps', {
         StepID: Utilities.getUuid().slice(0, 8), ReqID: id, Phase: x.d.phase, Key: x.d.key, LabelAr: x.d.labelAr, LabelEn: x.d.labelEn,
-        Seq: x.seq, SignerName: x.name, SignerTitle: x.title, SignerEmail: x.email, Status: x.inc ? 'WAITING' : 'NA', UpdatedAt: now
+        Seq: x.seq, SignerName: x.name, SignerTitle: x.title, SignerEmail: x.email, Status: x.inc ? 'WAITING' : 'NA', UpdatedAt: now,
+        Parent: x.parent || '', AltEmail: x.alt || ''
       });
     });
     audit_(id, 'CREATED', me.email, MODE_AR[mode]);
@@ -837,10 +899,16 @@ function advance_(id) {
     const open = list.filter(function (s) { return s.Status !== 'SIGNED'; });
     if (!open.length) return false;
     const minSeq = Math.min.apply(null, open.map(function (s) { return Number(s.Seq) || 1; }));
-    open.filter(function (s) { return (Number(s.Seq) || 1) === minSeq && s.Status === 'WAITING'; }).forEach(function (s) {
+    const on = function (s) {
       s.Status = 'PENDING'; s.Token = Utilities.getUuid(); s.RequestedAt = nowIso_();
       update_('Steps', s._row, { Status: 'PENDING', Token: s.Token, RequestedAt: s.RequestedAt, UpdatedAt: s.RequestedAt });
       notify.push(s);
+    };
+    open.filter(function (s) { return (Number(s.Seq) || 1) === minSeq && s.Status === 'WAITING'; }).forEach(function (s) {
+      // a department with open sub-items waits until they are all signed; its sub-items are requested first
+      const subsOpen = live.filter(function (x) { return x.Phase === 'SUB' && x.Parent === s.Key && x.Status !== 'SIGNED'; });
+      if (subsOpen.length) subsOpen.filter(function (x) { return x.Status === 'WAITING'; }).forEach(on);
+      else on(s);
     });
     return true;
   };
@@ -852,7 +920,7 @@ function advance_(id) {
   const now = nowIso_();
   update_('Requests', r._row, {
     Status: status, StepsTotal: live.length, StepsSigned: live.filter(function (s) { return s.Status === 'SIGNED'; }).length,
-    CurrentStepLabel: status === 'COMPLETED' ? 'مكتمل' : pend.map(function (s) { return s.LabelAr; }).join('، '), UpdatedAt: now
+    CurrentStepLabel: status === 'COMPLETED' ? 'مكتمل' : pend.map(subLabel_).join('، '), UpdatedAt: now
   });
   if (status !== r.Status) audit_(id, 'STATUS', 'system', (REQ_STATUS_AR[r.Status] || r.Status) + ' → ' + REQ_STATUS_AR[status]);
   const fresh = req_(id);
@@ -871,6 +939,7 @@ function finalize_(id) {
   const fr = req_(id);
   const to = [fr.CreatedBy].concat(stepsOf_(id).filter(function (s) { return s.Phase === 'FINAL' && s.Key !== 'EMPLOYEE'; }).map(function (s) { return s.SignerEmail; }));
   if ((setting_('NOTIFY_EMPLOYEE') || 'yes') === 'yes' && fr.EmpEmail) to.push(fr.EmpEmail);
+  if (fr.EmpPersonalEmail) to.push(fr.EmpPersonalEmail); // personal copy of the completed clearance (also after the university account is closed)
   const list = to.map(lc_).filter(function (x, i, a) { return x && a.indexOf(x) === i && /@/.test(x); });
   if (!list.length) return;
   sendMail_(list.join(','), 'اكتمال إخلاء الطرف — ' + fr.EmpName + ' · ' + id,
@@ -921,11 +990,11 @@ function signStep_(s, a, email, inPerson) {
   if (a.decision === 'HOLD') {
     if (!remarks) throw new Error('اكتب الملاحظات / المستحقات التي تمنع الإخلاء');
     update_('Steps', s._row, { Status: 'HOLD', Decision: 'HOLD', Remarks: remarks, UpdatedAt: nowIso_() });
-    audit_(s.ReqID, 'HOLD', email, s.LabelAr + ': ' + remarks);
+    audit_(s.ReqID, 'HOLD', email, subLabel_(s) + ': ' + remarks);
     advance_(s.ReqID);
     if ((setting_('NOTIFY_ON_HOLD') || 'yes') === 'yes') {
       sendMail_(r.CreatedBy, 'تعليق إخلاء طرف — ' + s.LabelAr + ' · ' + r.ReqID,
-        mailWrap_('تعليق إخلاء الطرف لدى جهة', '<p>علّقت <b>' + esc_(s.LabelAr) + '</b> (' + esc_(s.SignerName || email) + ') إخلاء طرف الموظف <b>' + esc_(r.EmpName) +
+        mailWrap_('تعليق إخلاء الطرف لدى جهة', '<p>علّقت <b>' + esc_(subLabel_(s)) + '</b> (' + esc_(s.SignerName || email) + ') إخلاء طرف الموظف <b>' + esc_(r.EmpName) +
           '</b> في الطلب <b>' + esc_(r.ReqID) + '</b>.</p><p><b>الملاحظات / المستحقات:</b><br>' + esc_(remarks).replace(/\n/g, '<br>') +
           '</p><p>يستكمل الطلب بعد معالجتها وتوقيع الجهة بالإخلاء.</p><p><a href="' + getAppUrl() + '?req=' + encodeURIComponent(r.ReqID) + '">فتح الطلب</a></p>'));
     }
@@ -934,9 +1003,9 @@ function signStep_(s, a, email, inPerson) {
   checkSigVal_(a.sig, s.LabelAr);
   const method = a.sig.method === 'saved' ? 'SAVED' : (inPerson ? 'IN_PERSON' : (a.sig.uploaded ? 'UPLOAD' : 'DRAW'));
   const blob = sigBlob_(a.sig, email); // PIN is checked here, before anything is written
-  update_('Steps', s._row, { Decision: s.Phase === 'DEPT' ? 'CLEARED' : (s.Key === 'EMPLOYEE' ? 'ACK' : 'APPROVED'), Remarks: remarks });
+  update_('Steps', s._row, { Decision: s.Phase === 'DEPT' ? 'CLEARED' : (s.Phase === 'SUB' ? 'DONE' : (s.Key === 'EMPLOYEE' ? 'ACK' : 'APPROVED')), Remarks: remarks });
   applySignature_(s, blob, method, email);
-  audit_(s.ReqID, 'SIGNED', email, s.LabelAr + (inPerson ? ' (حضوري)' : ''));
+  audit_(s.ReqID, 'SIGNED', email, subLabel_(s) + (inPerson ? ' (حضوري)' : '') + (s.AltEmail && lc_(s.AltEmail) === email && lc_(s.SignerEmail) !== email ? ' (بالإنابة)' : ''));
   return advance_(s.ReqID);
 }
 
@@ -952,7 +1021,7 @@ function signStep(stepId, a) {
       if (s.Key !== 'EMPLOYEE') throw new Error('التوقيع الحضوري متاح لخطوة الموظف فقط');
       if (a.decision === 'HOLD') throw new Error('غير متاح');
       if (a.sig && a.sig.method === 'saved') throw new Error('توقيع الموظف الحضوري يكون بالرسم أو صورة التوقيع');
-    } else if (lc_(s.SignerEmail) !== me.email) throw new Error('هذا التوقيع مخصص لحساب آخر (' + maskEmail_(s.SignerEmail) + ')');
+    } else if (!canSign_(s, me.email)) throw new Error('هذا التوقيع مخصص لحساب آخر (' + maskEmail_(s.SignerEmail) + ')');
     signStep_(s, a, me.email, inPerson);
     return getRequest(s.ReqID);
   } finally { lock.releaseLock(); }
@@ -966,7 +1035,7 @@ function getSignRequest(token) {
   if (!s) {
     return { state: 'invalid' };
   }
-  if (lc_(s.SignerEmail) !== email) return { state: 'mismatch', expected: maskEmail_(s.SignerEmail) };
+  if (!canSign_(s, email)) return { state: 'mismatch', expected: maskEmail_(s.SignerEmail) };
   if (s.Status !== 'PENDING' && s.Status !== 'HOLD') return { state: 'done' };
   const f = full_(s.ReqID, true);
   return {
@@ -981,7 +1050,7 @@ function submitSign(token, a) {
   try {
     const s = readAll_('Steps').find(function (x) { return x.Token && x.Token === token; });
     if (!s) throw new Error('رابط التوقيع غير صالح أو تم التوقيع مسبقاً');
-    if (lc_(s.SignerEmail) !== email) throw new Error('هذا الرابط مخصص لحساب آخر');
+    if (!canSign_(s, email)) throw new Error('هذا الرابط مخصص لحساب آخر');
     const res = signStep_(s, a, email, false);
     return { ok: true, result: res, ReqID: s.ReqID };
   } finally { lock.releaseLock(); }
@@ -996,15 +1065,15 @@ function sendSignRequest_(s, r) {
     return;
   }
   const url = getAppUrl() + '?sign=' + encodeURIComponent(s.Token);
-  const role = s.Phase === 'DEPT' ? 'إخلاء طرف الموظف من جهتكم' : (s.Key === 'EMPLOYEE' ? 'الإقرار بنموذج إخلاء الطرف' : 'الاعتماد النهائي بصفتكم ' + s.LabelAr);
+  const role = s.Phase === 'SUB' ? 'تأكيد البند «' + s.LabelAr + '» قبل توقيع ' + (PARENT_LABEL[s.Parent] || '') : (s.Phase === 'DEPT' ? 'إخلاء طرف الموظف من جهتكم' : (s.Key === 'EMPLOYEE' ? 'الإقرار بنموذج إخلاء الطرف' : 'الاعتماد النهائي بصفتكم ' + s.LabelAr));
   const body = '<p>السلام عليكم ' + esc_(s.SignerName || '') + '،</p>' +
     '<p>مطلوب منكم <b>' + role + '</b> في طلب إخلاء الطرف رقم <b>' + esc_(r.ReqID) + '</b>.</p>' +
     '<table style="border-collapse:collapse;font-size:13px;margin:8px 0">' +
-    [['الموظف', r.EmpName + ' (' + r.EmpNo + ')'], ['الإدارة', r.Dept], ['الوظيفة', r.JobTitle], ['آخر يوم عمل', d10_(r.LastWorkDay)], ['سبب ترك العمل', r.Reason], ['الجهة المطلوبة', s.LabelAr]]
+    [['الموظف', r.EmpName + ' (' + r.EmpNo + ')'], ['الإدارة', r.Dept], ['الوظيفة', r.JobTitle], ['آخر يوم عمل', d10_(r.LastWorkDay)], ['سبب ترك العمل', r.Reason], [s.Phase === 'SUB' ? 'البند المطلوب' : 'الجهة المطلوبة', subLabel_(s)]]
       .map(function (x) { return '<tr><td style="padding:3px 10px;color:#6b5a80">' + x[0] + '</td><td style="padding:3px 10px;font-weight:bold">' + esc_(x[1]) + '</td></tr>'; }).join('') + '</table>' +
     '<p style="margin:22px 0"><a href="' + url + '" style="background:#501e8c;color:#fff;padding:11px 22px;border-radius:4px;text-decoration:none;font-weight:bold">مراجعة الطلب والتوقيع</a></p>' +
-    '<p style="color:#6b5a80;font-size:12px">لا يُفتح الرابط إلا بالدخول بالحساب الجامعي ' + esc_(s.SignerEmail) + '. إن وُجدت مستحقات أو ملاحظات تمنع الإخلاء يمكنكم «تعليق الإخلاء» مع ذكرها.</p>';
-  sendMail_(s.SignerEmail, 'مطلوب توقيعكم — إخلاء طرف ' + r.EmpName + ' · ' + r.ReqID, mailWrap_('طلب توقيع إخلاء طرف', body));
+    '<p style="color:#6b5a80;font-size:12px">لا يُفتح الرابط إلا بالدخول بالحساب الجامعي ' + esc_(s.SignerEmail) + (s.AltEmail ? ' أو حساب البديل ' + esc_(s.AltEmail) : '') + '. إن وُجدت مستحقات أو ملاحظات تمنع الإخلاء يمكنكم «تعليق الإخلاء» مع ذكرها.</p>';
+  sendMail_([s.SignerEmail].concat(s.AltEmail && isDomain_(s.AltEmail) ? [s.AltEmail] : []).join(','), 'مطلوب توقيعكم — إخلاء طرف ' + r.EmpName + ' · ' + r.ReqID, mailWrap_('طلب توقيع إخلاء طرف', body));
 }
 
 /* ============================ HR management ============================ */
@@ -1104,7 +1173,10 @@ function docHtml_(f, forPdf) {
   const r = f.r, L = logos_(), display = setting_('SIG_DISPLAY') || 'image';
   const ORDER = DIRECTORY_SEED.map(function (x) { return x[0]; });
   const S = function (k) { return f.steps.find(function (s) { return s.Key === k; }); };
-  const whoOf = function (s) { return s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : '') || String(s.SignedByAccount || '').split('@')[0]; };
+  const whoOf = function (s) {
+    if (s.AltEmail && s.SignedByAccount && lc_(s.SignedByAccount) === lc_(s.AltEmail) && lc_(s.SignerEmail) !== lc_(s.AltEmail)) return nameOf_(lc_(s.AltEmail));
+    return s.SignerName || (s.Key === 'EMPLOYEE' ? r.EmpName : '') || String(s.SignedByAccount || '').split('@')[0];
+  };
   const stamp = function (s) { return '<div class="est"><b>✔ موقّع إلكترونياً</b><br>' + esc_(whoOf(s)) + '<br><span class="en">' + esc_(stampTime_(s.SignedAt)) + '</span></div>'; };
   const sigCell = function (s) {
     if (!s) return '';
@@ -1120,6 +1192,11 @@ function docHtml_(f, forPdf) {
   const dateCell = function (s) { return s && s.Status === 'SIGNED' ? '<span class="en">' + d10_(s.SignedAt) + '</span>' + (hijri_(s.SignedAt) ? '<small>' + hijri_(s.SignedAt) + '</small>' : '') : ''; };
   const modeShort = (MODE_AR[r.Mode] || '').split(' — ')[0];
   const depts = f.steps.filter(function (s) { return s.Phase === 'DEPT'; }).sort(function (a, b) { return ORDER.indexOf(a.Key) - ORDER.indexOf(b.Key); });
+  const rowsList = [];
+  depts.forEach(function (d, i) {
+    rowsList.push({ s: d, sub: false, num: String(i + 1) });
+    f.steps.filter(function (x) { return x.Phase === 'SUB' && x.Parent === d.Key; }).forEach(function (x, k) { rowsList.push({ s: x, sub: true, num: (i + 1) + '.' + (k + 1) }); });
+  });
   // ── Fill the A4 page (PDF only): estimate each block's natural height (px @96dpi) and share the spare height between the rows.
   const reasonTxt0 = r.Reason + (r.ReasonDetails ? ' — ' + r.ReasonDetails : '');
   const deptTxt0 = r.Dept + (r.Section && r.Section !== r.Dept ? ' — ' + r.Section : '');
@@ -1127,14 +1204,17 @@ function docHtml_(f, forPdf) {
   // Size levels: normal → fit1 → fit2 (smaller remarks/signatures). Pick the first level whose natural height fits, then stretch rows to fill the page.
   const LEVELS = [{ fit: '', lh: 15, w: 46, min: 44 }, { fit: 'fit1', lh: 13, w: 50, min: 38 }, { fit: 'fit2', lh: 11.5, w: 58, min: 32 }];
   const estFor = function (lv) {
-    return depts.map(function (s) {
+    return rowsList.map(function (o) {
+      const s = o.s;
+      if (o.sub) return Math.max(lv.min, 10 + lv.lh * wrap(s.LabelAr + (s.Remarks ? '\n' + s.Remarks : ''), lv.w));
       const rem = s.Status === 'NA' ? 1 : wrap(s.Remarks || 'لا توجد ملاحظات — تم الإخلاء', lv.w);
       const sig = 1 + (s.SignerTitle ? wrap(s.SignerTitle, 26) : 0);
       return Math.max(lv.min, 10 + lv.lh * rem, 10 + 13 * sig);
     });
   };
-  const PAGE = 1062, BUFFER = 48, FIN_SIG = 60;
-  const topH = 248 + (deptTxt0.length > 44 ? 14 : 0) + (reasonTxt0.length > 60 ? 15 : 0) + (String(r.EmpName || '').length > 30 ? 18 : 0);
+  // each stretched row renders ~7px taller than its height (cell padding); BUFFER was tuned for 9 rows
+  const PAGE = 1062, BUFFER = 48 + 7 * Math.max(0, rowsList.length - 9), FIN_SIG = 60;
+  const topH = 248 + (r.EmpPersonalEmail ? 14 : 0) + (deptTxt0.length > 44 ? 14 : 0) + (reasonTxt0.length > 60 ? 15 : 0) + (String(r.EmpName || '').length > 30 ? 18 : 0);
   const notesH = r.HRNotes ? 30 + 15 * wrap(r.HRNotes, 120) : 0;
   const finH = 104 + FIN_SIG;
   const fixedH = topH + 7 + 44 + 7 + finH + (notesH ? 7 + notesH : 0) + 8 + 18;
@@ -1146,7 +1226,16 @@ function docHtml_(f, forPdf) {
   }
   const stretch = forPdf && natural <= budget;
   const rowH = est.map(function (h) { return stretch ? h + Math.floor((budget - natural) / est.length) : 0; });
-  const deptRows = depts.map(function (s, i) {
+  const deptRows = rowsList.map(function (o, i) {
+    const s = o.s;
+    const hs = rowH[i] ? ' style="height:' + rowH[i] + 'px"' : '';
+    const proxy = s.Status === 'SIGNED' && s.AltEmail && lc_(s.SignedByAccount) === lc_(s.AltEmail) && lc_(s.SignerEmail) !== lc_(s.AltEmail);
+    if (o.sub) {
+      const rem = s.Status === 'NA' ? '<span class="na">لا ينطبق</span>' : '<b>' + esc_(s.LabelAr) + '</b>' + (s.Status === 'HOLD' ? '<br><b class="hold">معلّق:</b> ' : (s.Remarks ? '<br>' : '')) + esc_(s.Remarks || '').replace(/\n/g, '<br>');
+      const signer = s.Status === 'NA' ? '<span class="na">—</span>' : (proxy ? esc_(nameOf_(lc_(s.AltEmail))) + '<small>بالإنابة عن ' + esc_(s.SignerName || s.SignerEmail) + '</small>' : esc_(s.SignerName || ''));
+      return '<tr class="subr"><td class="num"' + hs + '>' + o.num + '</td><td class="dl"><span class="subtag">↳ بند فرعي</span></td><td class="rm">' + rem +
+        '</td><td class="sn">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
+    }
     let rem;
     if (s.Status === 'NA') rem = '<span class="na">لا ينطبق</span>';
     else {
@@ -1155,7 +1244,7 @@ function docHtml_(f, forPdf) {
       if (s.Status === 'HOLD') rem = '<b class="hold">معلّق:</b> ' + rem;
     }
     const signer = s.Status === 'NA' ? '<span class="na">—</span>' : esc_(s.SignerName || '') + (s.SignerTitle ? '<small>' + esc_(s.SignerTitle) + '</small>' : '');
-    return '<tr><td class="num"' + (rowH[i] ? ' style="height:' + rowH[i] + 'px"' : '') + '>' + (i + 1) + '</td><td class="dl">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
+    return '<tr><td class="num"' + hs + '>' + o.num + '</td><td class="dl">' + esc_(s.LabelAr) + '<small class="en">' + esc_(s.LabelEn) + '</small></td><td class="rm">' + rem +
       '</td><td class="sn">' + signer + '</td><td class="dt">' + dateCell(s) + '</td><td class="sg">' + sigCell(s) + '</td></tr>';
   }).join('');
   const fin = ['EMPLOYEE', 'FINANCE_MANAGER', 'HR_MANAGER'].map(S);
@@ -1210,6 +1299,7 @@ function docHtml_(f, forPdf) {
     '.est{display:inline-block;border:1px solid #2e7d32;background:#eef7ee;color:#1b5e20;border-radius:3px;padding:1px 5px;font-size:7.5px;line-height:1.3;font-weight:600;text-align:right}.est b{color:#2e7d32;font-weight:800}' +
     '.fin td{text-align:center;vertical-align:middle}.fin .lbl{background:#f2f2f2;font-weight:800;width:12%}.fin .who{font-weight:800;line-height:1.2}.fin .sg{width:29%}' +
     '.na{color:#888}.pend{color:#b26b00;font-weight:700}.hold{color:#b3261e;font-weight:700}' +
+    '.subr td{background:#fafbf7}.subr .num{color:#6b5a80;font-size:9px}.subtag{font-size:9px;color:#6b5a80;font-weight:700}.subr .rm b{color:#1f5f2a}' +
     '.notes td{font-size:9.5px;line-height:1.35}' +
     '.vf td,.vf th{font-size:8px;padding:1px 4px}.vf td{color:#333}.hash{font-family:monospace;font-size:7.5px}' +
     '.foot{margin-top:6px;border-top:1px solid #999}.foot td{border:none;font-size:7.5px;color:#555;padding:2px 0 0}' +
@@ -1234,7 +1324,7 @@ function docHtml_(f, forPdf) {
       '<tr>' + cell('اسم الموظف', 'Employee Name', '<span class="gnm">' + esc_(r.EmpName) + '</span>') + cell('الرقم الوظيفي', 'Emp No.', '<span class="en">' + esc_(r.EmpNo) + '</span>') + cell('الوظيفة', 'Job Title', esc_(r.JobTitle)) + '</tr>' +
       '<tr>' + cell('الإدارة', 'Department', esc_(r.Dept), 3) + cell('القسم', 'Section', esc_(r.Section && r.Section !== r.Dept ? r.Section : '—')) + '</tr>' +
       '<tr>' + cell('تاريخ التعيين', 'Joining Date', '<span class="en">' + esc_(d10_(r.JoiningDate) || '—') + '</span>') + cell('بدء إخلاء الطرف', 'Clearance Start', '<span class="en">' + esc_(d10_(r.ClearanceStartDate)) + '</span>') + cell('آخر يوم عمل', 'Last Work Day', '<span class="en">' + esc_(d10_(r.LastWorkDay)) + '</span>') + '</tr>' +
-      '<tr>' + cell('سبب ترك العمل', 'Reason of Leaving', esc_(reasonTxt)) + cell('القائم بالأعمال', 'Acting Employee', esc_(r.ActingEmployee || '—')) + cell('البريد الجامعي', 'University Email', '<span class="en">' + esc_(r.EmpEmail || '—') + '</span>') + '</tr>' +
+      '<tr>' + cell('سبب ترك العمل', 'Reason of Leaving', esc_(reasonTxt)) + cell('القائم بالأعمال', 'Acting Employee', esc_(r.ActingEmployee || '—')) + cell('البريد الجامعي / الشخصي', 'University / Personal Email', '<span class="en">' + esc_(r.EmpEmail || '—') + '</span>' + (r.EmpPersonalEmail ? '<small class="en" style="text-align:right">' + esc_(r.EmpPersonalEmail) + '</small>' : '')) + '</tr>' +
     '</table>' +
     '<table class="band green"><tr><th class="cap" colspan="6">إخلاء طرف الجهات / <span class="en">Departments Clearance</span> — مسار ' + esc_(modeShort) + '</th></tr>' +
     '<tr class="sub"><th>م</th><th>الإدارة · <span class="en">Dept</span></th><th>ملاحظات · <span class="en">Remarks</span></th><th>الموقّع · <span class="en">Signer</span></th><th>التاريخ · <span class="en">Date</span></th><th>التوقيع · <span class="en">Signature</span></th></tr>' + deptRows + '</table>' +

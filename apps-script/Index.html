@@ -166,6 +166,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function show(v, noLoad) {
+  if (DIRTY && v !== 'adm' && !confirm('توجد تعديلات غير محفوظة في دليل الموقّعين. هل تريد المغادرة دون حفظ؟')) return;
+  if (v !== 'adm' && DIRTY) { SUBS = null; setDirty(false); }
   $$('main>section').forEach(s => s.classList.toggle('hidden', s.id !== 'v-' + v));
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (!noLoad && ['dash', 'reg', 'mine'].indexOf(v) > -1) loadList();
@@ -522,10 +524,26 @@ function renderUsers() {
   icons();
 }
 async function decide(email, ok, role) { busy(true); try { ADM = await api('decideAccessRequest', email, ok, role); renderUsers(); toast(ok ? 'تم الاعتماد' : 'تم الرفض', 'ok'); } catch (e) { toast(e.message, 'err'); } busy(false); }
-let SUBS = null, ALTS = {};
+/* ---- Settings: signer directory editor ----
+   Edits live in a working copy (DIRW · SUBS · ALTS) so adding/removing rows never drops typed values;
+   «حفظ الدليل» validates everything, saves in ONE server call, then re-reads the sheet and verifies each value. */
+var SUBS = null, ALTS = {}, DIRW = null, DIRTY = false;
+const dirSnap = () => JSON.stringify({ d: B.directory.map(normDept), s: normSubs(B.subItems || []) });
+const normDept = d => ({ key: d.key, included: d.phase === 'FINAL' ? true : d.included !== false, seq: d.phase === 'FINAL' ? null : Math.max(1, Number(d.seq) || 1),
+  name: d.key === 'EMPLOYEE' ? '' : String(d.name || '').trim(), title: d.key === 'EMPLOYEE' ? '' : String(d.title || '').trim(), email: d.key === 'EMPLOYEE' ? '' : String(d.email || '').trim().toLowerCase(),
+  quick: (d.quick || []).map(x => String(x).trim()).filter(Boolean).join('|'),
+  halt: d.key === 'EMPLOYEE' ? '' : [d.alt && d.alt.name || '', d.alt && d.alt.title || '', (d.alt && d.alt.email || '').toLowerCase()].map(x => String(x).trim()).join('|'),
+  alt: d.phase === 'DEPT' ? [d.subAlt && d.subAlt.name || '', d.subAlt && d.subAlt.title || '', (d.subAlt && d.subAlt.email || '').toLowerCase()].map(x => String(x).trim()).join('|') : '' });
+const normSubs = L => L.filter(x => String(x.label || '').trim()).map(x => [x.parent, String(x.label).trim(), String(x.name || '').trim(), String(x.title || '').trim(), String(x.email || '').trim().toLowerCase(), Math.max(1, Math.min(9, Number(x.stage) || 1)), x.active !== false].join('|'));
+function setDirty(v) {
+  DIRTY = v; const el = $('#dirState'); if (!el) return;
+  el.innerHTML = v ? '<span style="color:var(--warn);font-weight:700">● توجد تعديلات غير محفوظة</span>' : (el.dataset.saved ? '<span style="color:var(--ok);font-weight:700">✓ ' + esc(el.dataset.saved) + '</span>' : '');
+}
+window.addEventListener('beforeunload', e => { if (DIRTY) { e.preventDefault(); e.returnValue = ''; } });
 function renderSettings() {
-  const D = B.directory;
-  if (!SUBS) SUBS = (B.subItems || []).map(x => Object.assign({}, x));
+  if (!SUBS) { SUBS = (B.subItems || []).map(x => Object.assign({}, x)); DIRW = B.directory.map(d => Object.assign({}, d, { quick: (d.quick || []).slice(), subAlt: Object.assign({ name: '', title: '', email: '' }, d.subAlt || {}), alt: Object.assign({ name: '', title: '', email: '' }, d.alt || {}) })); ALTS = {}; DIRW.forEach(d => ALTS[d.key] = d.subAlt); }
+  const D = DIRW;
+  if (!$('#dirState')) $('#dirSave').insertAdjacentHTML('beforebegin', '<span id="dirState" style="margin-inline-end:12px;font-size:13px"></span>');
   const subRows = d => SUBS.map((x, j) => x.parent !== d.key ? '' :
     '<tr class="subrow" data-j="' + j + '"><td class="lbl" style="padding-right:22px">↳ <input data-x="label" value="' + esc(x.label) + '" placeholder="نص البند الفرعي" style="width:calc(100% - 18px)"><small style="color:var(--b)">بند فرعي — يُوقَّع قبل ' + esc(d.labelAr) + '</small></td>' +
     '<td><input type="checkbox" data-x="active" ' + (x.active !== false ? 'checked' : '') + ' style="width:auto" title="مفعّل"></td>' +
@@ -534,40 +552,84 @@ function renderSettings() {
     '<td><input data-x="title" value="' + esc(x.title || '') + '" placeholder="المنصب"></td>' +
     '<td><input data-x="email" class="en" value="' + esc(x.email || '') + '" placeholder="name@sr.edu.sa"></td>' +
     '<td><button type="button" class="btn red sm" data-del="' + j + '">حذف البند</button></td></tr>').join('');
-  const altRow = d => !SUBS.some(x => x.parent === d.key) ? '' : (ALTS[d.key] = ALTS[d.key] || Object.assign({ name: '', title: '', email: '' }, d.subAlt || {}),
-    '<tr class="subalt" data-ak="' + esc(d.key) + '"><td class="lbl" style="padding-right:22px">⇄ البديل <span class="hint">(اختياري)</span><small style="color:var(--b)">يوقّع بدلاً من أي بند فرعي أعلاه</small></td><td></td><td></td>' +
+  const altRow = d => !SUBS.some(x => x.parent === d.key) ? '' :
+    '<tr class="subalt" data-ak="' + esc(d.key) + '"><td class="lbl" style="padding-right:22px">⇄ بديل البنود الفرعية <span class="hint">(اختياري)</span><small style="color:var(--b)">يوقّع بدلاً من أي بند فرعي أعلاه</small></td><td></td><td></td>' +
     '<td><input data-a="name" value="' + esc(ALTS[d.key].name) + '" placeholder="اسم البديل"></td>' +
     '<td><input data-a="title" value="' + esc(ALTS[d.key].title) + '" placeholder="المنصب"></td>' +
-    '<td><input data-a="email" class="en" value="' + esc(ALTS[d.key].email) + '" placeholder="name@sr.edu.sa"></td><td></td></tr>');
+    '<td><input data-a="email" class="en" value="' + esc(ALTS[d.key].email) + '" placeholder="name@sr.edu.sa"></td><td></td></tr>';
   $('#dirTbl').innerHTML = '<tr><th>الجهة</th><th>مشمولة افتراضياً</th><th>المرحلة (مختلط) <span class="hint">· بند فرعي: مرحلته</span></th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th><th>عبارات سريعة للملاحظات</th></tr>' + D.map((d, i) =>
-    '<tr data-i="' + i + '"><td class="lbl">' + esc(d.labelAr) + '<small class="en">' + esc(d.labelEn) + ' · ' + (d.phase === 'DEPT' ? 'جهة' : 'اعتماد نهائي') + '</small>' + (d.perRequest && d.key !== 'EMPLOYEE' ? '<small style="color:var(--b)">افتراضي — يمكن تعديله في كل طلب</small>' : '') + '</td>' +
+    '<tr data-i="' + i + '" data-key="' + esc(d.key) + '"><td class="lbl">' + esc(d.labelAr) + '<small class="en">' + esc(d.labelEn) + ' · ' + (d.phase === 'DEPT' ? 'جهة' : 'اعتماد نهائي') + '</small>' + (d.perRequest && d.key !== 'EMPLOYEE' ? '<small style="color:var(--b)">افتراضي — يمكن تعديله في كل طلب</small>' : '') + '</td>' +
     '<td>' + (d.phase === 'DEPT' ? '<input type="checkbox" data-f="included" ' + (d.included ? 'checked' : '') + ' style="width:auto">' : '—') + '</td>' +
-    '<td>' + (d.phase === 'DEPT' ? '<input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + d.seq + '">' : '<span class="en">' + d.seq + '</span>') + '</td>' +
+    '<td>' + (d.phase === 'DEPT' ? '<input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + esc(d.seq) + '">' : '<span class="en">' + d.seq + '</span>') + '</td>' +
     (d.key === 'EMPLOYEE' ? '<td colspan="3"><span class="hint">يُؤخذ من بيانات الموظف في كل طلب</span></td>' :
       '<td><input data-f="name" value="' + esc(d.name || '') + '"></td><td><input data-f="title" value="' + esc(d.title || '') + '"></td><td><input data-f="email" class="en" value="' + esc(d.email || '') + '" placeholder="name@sr.edu.sa"></td>') +
     '<td><input data-f="quick" value="' + esc((d.quick || []).join(' | ')) + '"></td></tr>' +
+    (d.key === 'EMPLOYEE' ? '' : '<tr class="headalt" data-hk="' + esc(d.key) + '"><td class="lbl" style="padding-right:22px">⇄ بديل الموقّع <span class="hint">(اختياري)</span><small style="color:var(--b)">يوقّع بدلاً من ' + (d.name ? esc(d.name) : 'الموقّع الرئيسي') + '</small></td><td></td><td></td>' +
+      '<td><input data-h="name" value="' + esc(d.alt.name) + '" placeholder="اسم البديل"></td><td><input data-h="title" value="' + esc(d.alt.title) + '" placeholder="المنصب"></td>' +
+      '<td><input data-h="email" class="en" value="' + esc(d.alt.email) + '" placeholder="name@sr.edu.sa"></td><td></td></tr>') +
     (d.phase === 'DEPT' ? subRows(d) + altRow(d) + '<tr class="subadd"><td colspan="7" style="padding:2px 22px 6px 6px"><button type="button" class="btn ghost sm" data-add="' + esc(d.key) + '">＋ بند فرعي قبل توقيع ' + esc(d.labelAr) + '</button></td></tr>' : '')).join('');
+  const mark = inp => { inp.classList.remove('bad'); setDirty(true); };
+  $$('#dirTbl tr[data-i]').forEach(tr => {
+    const d = D[+tr.dataset.i];
+    $$('input[data-f]', tr).forEach(inp => inp.oninput = inp.onchange = () => {
+      const f = inp.dataset.f;
+      d[f] = f === 'included' ? inp.checked : (f === 'quick' ? inp.value.split('|').map(x => x.trim()).filter(Boolean) : inp.value.trim());
+      mark(inp);
+    });
+  });
   $$('#dirTbl tr.subrow').forEach(tr => {
     const x = SUBS[+tr.dataset.j];
-    $$('input[data-x]', tr).forEach(inp => inp.oninput = inp.onchange = () => { x[inp.dataset.x] = inp.type === 'checkbox' ? inp.checked : inp.value.trim(); });
+    $$('input[data-x]', tr).forEach(inp => inp.oninput = inp.onchange = () => { x[inp.dataset.x] = inp.type === 'checkbox' ? inp.checked : inp.value.trim(); mark(inp); });
   });
   $$('#dirTbl tr.subalt').forEach(tr => {
     const a = ALTS[tr.dataset.ak];
-    $$('input[data-a]', tr).forEach(inp => inp.oninput = inp.onchange = () => { a[inp.dataset.a] = inp.value.trim(); });
+    $$('input[data-a]', tr).forEach(inp => inp.oninput = inp.onchange = () => { a[inp.dataset.a] = inp.value.trim(); mark(inp); });
   });
-  $$('#dirTbl [data-del]').forEach(bt => bt.onclick = () => { SUBS.splice(+bt.dataset.del, 1); renderSettings(); });
-  $$('#dirTbl [data-add]').forEach(bt => bt.onclick = () => { SUBS.push({ parent: bt.dataset.add, label: '', name: '', title: '', email: '', stage: 1, active: true }); renderSettings(); });
+  $$('#dirTbl tr.headalt').forEach(tr => {
+    const a = D.find(x => x.key === tr.dataset.hk).alt;
+    $$('input[data-h]', tr).forEach(inp => inp.oninput = inp.onchange = () => { a[inp.dataset.h] = inp.value.trim(); mark(inp); });
+  });
+  $$('#dirTbl [data-del]').forEach(bt => bt.onclick = () => { SUBS.splice(+bt.dataset.del, 1); setDirty(true); renderSettings(); });
+  $$('#dirTbl [data-add]').forEach(bt => bt.onclick = () => { SUBS.push({ parent: bt.dataset.add, label: '', name: '', title: '', email: '', stage: 1, active: true }); setDirty(true); renderSettings(); });
+  const flag = errs => {
+    $$('#dirTbl .bad').forEach(x => x.classList.remove('bad'));
+    const els = errs.map(e => { const [t, k, f] = e.ref.split(':');
+      return t === 'd' ? $('#dirTbl tr[data-key="' + k + '"] [data-f=' + f + ']') : t === 'h' ? $('#dirTbl tr.headalt[data-hk="' + k + '"] [data-h=' + f + ']') : t === 'a' ? $('#dirTbl tr.subalt[data-ak="' + k + '"] [data-a=' + f + ']') : $('#dirTbl tr.subrow[data-j="' + k + '"] [data-x=' + f + ']'); }).filter(Boolean);
+    els.forEach(x => x.classList.add('bad')); if (els[0]) { els[0].scrollIntoView({ block: 'center' }); els[0].focus(); }
+    toast('لم يُحفظ أي تعديل — صحّح ' + errs.length + ' حقل/حقول بالأحمر: ' + errs.map(e => e.msg).join(' · '), 'err');
+  };
   $('#dirSave').onclick = async () => {
-    const rows = $$('#dirTbl tr[data-i]').map(tr => {
-      const d = D[+tr.dataset.i], g = f => { const el = $('[data-f=' + f + ']', tr); return el ? (el.type === 'checkbox' ? el.checked : el.value.trim()) : undefined; };
-      return { key: d.key, included: d.phase === 'DEPT' ? g('included') : true, seq: g('seq'), name: d.key === 'EMPLOYEE' ? '' : g('name'), title: d.key === 'EMPLOYEE' ? '' : g('title'), email: d.key === 'EMPLOYEE' ? '' : g('email'), quick: String(g('quick') || '').split('|').map(x => x.trim()).filter(Boolean), subAlt: ALTS[d.key] };
-    });
-    busy(true, 'جارٍ حفظ الدليل والبنود الفرعية…');
+    const isUni = e => !e || /@sr\.edu\.sa$/i.test(e), errs = [];
+    D.forEach(d => { if (d.key !== 'EMPLOYEE' && !isUni(d.email)) errs.push({ ref: 'd:' + d.key + ':email', msg: d.labelAr + ' — البريد يجب أن يكون @sr.edu.sa' });
+      if (d.key !== 'EMPLOYEE' && !isUni(d.alt.email)) errs.push({ ref: 'h:' + d.key + ':email', msg: d.labelAr + ' — بريد بديل الموقّع يجب أن يكون @sr.edu.sa' });
+      if (d.phase === 'DEPT' && SUBS.some(x => x.parent === d.key) && !isUni(ALTS[d.key].email)) errs.push({ ref: 'a:' + d.key + ':email', msg: d.labelAr + ' — بريد البديل يجب أن يكون @sr.edu.sa' }); });
+    SUBS.forEach((x, j) => { const l = String(x.label || '').trim(), e = String(x.email || '').trim();
+      if (!l && !e && !String(x.name || '').trim()) return;
+      if (!l) errs.push({ ref: 's:' + j + ':label', msg: 'بند فرعي بدون نص' });
+      if (!e) errs.push({ ref: 's:' + j + ':email', msg: '«' + l + '» — بريد الموقّع مطلوب' }); else if (!isUni(e)) errs.push({ ref: 's:' + j + ':email', msg: '«' + l + '» — البريد يجب أن يكون @sr.edu.sa' }); });
+    if (errs.length) return flag(errs);
+    const rows = D.map(d => ({ key: d.key, included: d.phase === 'DEPT' ? d.included !== false : true, seq: d.seq, name: d.key === 'EMPLOYEE' ? '' : d.name || '', title: d.key === 'EMPLOYEE' ? '' : d.title || '',
+      email: d.key === 'EMPLOYEE' ? '' : d.email || '', quick: d.quick || [], subAlt: d.phase === 'DEPT' ? ALTS[d.key] : undefined, alt: d.key === 'EMPLOYEE' ? undefined : d.alt }));
+    const subs = SUBS.map(x => Object.assign({}, x, { stage: Math.max(1, Math.min(9, Number(x.stage) || 1)) })).filter(x => String(x.label || '').trim());
+    const before = JSON.parse(dirSnap()), want = { d: D.map(d => normDept(Object.assign({}, d, { subAlt: ALTS[d.key] }))), s: normSubs(subs) };
+    const changes = want.d.filter((x, i) => JSON.stringify(x) !== JSON.stringify(before.d.find(y => y.key === x.key))).length +
+      want.s.filter(x => before.s.indexOf(x) < 0).length + before.s.filter(x => want.s.indexOf(x) < 0).length;
+    busy(true, 'جارٍ حفظ الدليل والتحقق منه…');
     try {
-      B.directory = await api('saveDirectory', rows);
-      B.subItems = await api('saveSubItems', SUBS.filter(x => String(x.label || '').trim()));
-      SUBS = null; ALTS = {}; renderSettings(); if (has('create')) resetNew(); toast('تم حفظ دليل الموقّعين والبنود الفرعية', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
+      const res = await api('saveDirectoryAll', rows, subs);
+      B.directory = res.directory; B.subItems = res.subItems;
+      // verify: what the sheet now holds must equal what was on screen
+      const got = JSON.parse(dirSnap());
+      const missD = want.d.filter(x => JSON.stringify(x) !== JSON.stringify(got.d.find(y => y.key === x.key))).map(x => (B.directory.find(y => y.key === x.key) || {}).labelAr);
+      const missS = want.s.filter(x => got.s.indexOf(x) < 0).map(x => x.split('|')[1]);
+      SUBS = null; renderSettings(); if (has('create')) resetNew();
+      if (missD.length || missS.length) { setDirty(true); toast('تحذير: لم تتطابق بعض القيم بعد الحفظ — ' + missD.concat(missS).join('، ') + '. أعد الحفظ.', 'err'); }
+      else { $('#dirState').dataset.saved = 'تم الحفظ والتحقق من ملف البيانات · ' + new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }); setDirty(false);
+        toast(changes ? 'تم حفظ ' + changes + ' تعديل، وتم التحقق من أن ملف البيانات يطابق ما في الشاشة ✓' : 'لا توجد تعديلات جديدة — الدليل مطابق لملف البيانات ✓', 'ok'); }
+    } catch (e) {
+      const m = String(e.message || e); const i = m.indexOf('VALIDATION[');
+      if (i > -1) flag(JSON.parse(m.slice(i + 10))); else toast('لم يُحفظ: ' + m, 'err');
+    }
     busy(false);
   };
   $('#autoBox').innerHTML = '<div class="ackbox" style="margin-top:0">' + (ADM.reminders ? '✅ <b>التذكير اليومي مفعّل</b> — يُعاد إرسال رابط التوقيع يومياً 8:00 صباحاً لكل موقّع تأخر أكثر من ' + esc(B.settings.REMIND_AFTER_DAYS || '2') + ' يوم.'

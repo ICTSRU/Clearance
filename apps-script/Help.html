@@ -1,0 +1,190 @@
+<script>
+/* ================= Help (المساعدة): header menu + help page =================
+   كيفية التوقيع · مخطط سير العمل · دورة إخلاء الطرف الكاملة · تتبّع طلب · أسئلة شائعة */
+const HELP_SECS = [
+  ['howto', 'circle-play', 'كيفية التوقيع', 'فيديو وخطوات: الرسم، الصورة، توقيعي المحفوظ، أو التعليق'],
+  ['workflow', 'columns-3', 'مخطط سير العمل', 'من يفعل ماذا: رأس المال البشري، الجهات، الموظف، المعتمدون، النظام'],
+  ['cycle', 'workflow', 'دورة إخلاء الطرف الكاملة', 'كل المراحل ونقاط القرار'],
+  ['track', 'map-pin', 'تتبّع طلب', 'أين وصل طلب الإخلاء برقمه'],
+  ['faq', 'circle-help', 'أسئلة شائعة', 'التعليق، البديل، الرقم السري، النسخة النهائية']
+];
+let HELP_SEC = 'howto';
+const howtoUrl = () => (B && B.url ? B.url : '') + '?page=howto';
+
+function helpMenuHtml() {
+  return '<div class="hmenu" id="helpMenu" hidden role="menu" aria-label="المساعدة"><div class="hm-h"><i data-lucide="life-buoy"></i> المساعدة</div>' +
+    HELP_SECS.map(x => '<a class="hi" role="menuitem" href="javascript:void 0" data-help="' + x[0] + '"><i data-lucide="' + x[1] + '"></i><span><b>' + x[2] + '</b><small>' + x[3] + '</small></span></a>').join('') + '</div>';
+}
+function initHelp() {
+  document.body.insertAdjacentHTML('beforeend', helpMenuHtml());
+  const b = $('#btnHelp'), m = $('#helpMenu');
+  b.onclick = e => { e.stopPropagation(); m.hidden ? openHelpMenu() : closeHelp(); };
+  m.onclick = e => { const a = e.target.closest('[data-help]'); if (!a) return; closeHelp(); a.dataset.help === 'howto' && e.ctrlKey ? window.open(howtoUrl(), '_blank') : openHelp(a.dataset.help); };
+  document.addEventListener('click', e => { if (!m.hidden && !e.target.closest('#helpMenu')) closeHelp(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
+  window.addEventListener('resize', closeHelp);
+}
+function openHelpMenu() {
+  const b = $('#btnHelp'), m = $('#helpMenu');
+  m.hidden = false; b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(), w = m.offsetWidth || 340;
+  m.style.top = Math.round(r.bottom + 8 + window.scrollY) + 'px';
+  m.style.left = Math.round(Math.min(Math.max(8, r.left), innerWidth - w - 8)) + 'px';
+  icons(); const f = m.querySelector('.hi'); if (f) f.focus();
+}
+function closeHelp() { const m = $('#helpMenu'); if (m) m.hidden = true; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
+function openHelp(sec) { HELP_SEC = HELP_SECS.some(x => x[0] === sec) ? sec : 'howto'; show('help'); }
+
+/* ---------- page ---------- */
+async function renderHelp() {
+  const sec = HELP_SEC;
+  $('#helpView').innerHTML = '<div class="card"><h3><i data-lucide="life-buoy"></i>المساعدة</h3>' +
+    '<nav class="helpnav" aria-label="أقسام المساعدة">' + HELP_SECS.map(x => '<a href="javascript:void 0" data-hs="' + x[0] + '" class="' + (x[0] === sec ? 'on' : '') + '"><i data-lucide="' + x[1] + '"></i> ' + x[2] + '</a>').join('') + '</nav></div>' +
+    '<div class="card hsec" id="h-howto">' + helpHowto() + '</div>' +
+    '<div class="card hsec" id="h-workflow">' + helpLanes() + '</div>' +
+    '<div class="card hsec" id="h-cycle"><h3><i data-lucide="workflow"></i>دورة إخلاء الطرف الكاملة</h3><p class="hint">المستطيلات البنفسجية إجراء بشري، والخضراء إجراء آلي من المنصة، والمعيّن نقطة قرار، والبرتقالي مسار التعليق والتسوية.</p><div class="cyc">' + helpCycleSvg() + '</div></div>' +
+    '<div class="card hsec" id="h-track">' + helpTrackHtml() + '</div>' +
+    '<div class="card hsec faq" id="h-faq">' + helpFaq() + '</div>';
+  $$('#helpView [data-hs]').forEach(a => a.onclick = () => { HELP_SEC = a.dataset.hs; $$('#helpView [data-hs]').forEach(x => x.classList.toggle('on', x === a)); const el = $('#h-' + a.dataset.hs); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $$('#helpView .howto').forEach(a => a.href = howtoUrl());
+  icons();
+  const el = $('#h-' + sec); if (el && sec !== 'howto') setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  if (!LIST.reqs.length) { await loadList(); $('#h-track').innerHTML = helpTrackHtml(); icons(); }
+  bindTrack();
+}
+
+function helpHowto() {
+  return '<h3><i data-lucide="circle-play"></i>كيفية التوقيع</h3>' +
+    '<ol class="hsteps">' +
+    '<li><b>يصلك بريد «مطلوب توقيعكم»</b> عند حلول دورك، وفيه رابط آمن يفتح الطلب مباشرة بحسابك الجامعي — أو افتحه من «بانتظار توقيعي».</li>' +
+    '<li><b>راجع بيانات الموظف</b> وملاحظات من سبقك، ثم اختر قرارك: <b>إخلاء طرف</b> (لا توجد مستحقات) أو <b>تعليق</b> مع ملاحظة إلزامية.</li>' +
+    '<li><b>وقّع بإحدى ثلاث طرق:</b> ارسم توقيعك، أو ارفع صورة له، أو استخدم <b>«توقيعي» المحفوظ</b> بكلمة السر.</li>' +
+    '<li><b>اضغط «توقيع»</b> — يُختم توقيعك «موقّع إلكترونياً» بالاسم والتاريخ والوقت، وتنتقل المعاملة تلقائياً للمرحلة التالية.</li>' +
+    '<li><b>بعد آخر اعتماد</b> يصدر النموذج النهائي PDF ويُرسل للموظف (البريد الجامعي والشخصي) ومنشئ الطلب والمعتمدين.</li></ol>' +
+    '<div class="row" style="margin-top:10px"><a class="btn howto" target="_blank" rel="noopener"><i data-lucide="circle-play"></i>فتح دليل التوقيع المصوّر</a>' +
+    '<button class="btn ghost" onclick="window.open(B.url + \'?page=mysig\', \'_top\')"><i data-lucide="signature"></i>إعداد «توقيعي»</button></div>';
+}
+
+/* ---------- swimlanes ---------- */
+const LANES = [['HR', 'رأس المال البشري', 'users'], ['SUB', 'البنود الفرعية', 'list-checks'], ['DEPT', 'الجهات وبدلاؤها', 'building-2'], ['EMP', 'الموظف', 'user'], ['FM', 'المدير المالي', 'landmark'], ['HRM', 'مدير الموارد البشرية', 'badge-check'], ['SYS', 'المنصة (آلي)', 'cpu']];
+const LANE_ROWS = [
+  ['HR', 'h', 'إنشاء الطلب', 'بيانات الموظف وسبب الترك والقائم بالأعمال والبريد الشخصي، واختيار المسار: متوازٍ · متتالٍ · مختلط'],
+  ['EMP', 'h', 'إقرار الموظف مبكراً (اختياري)', 'حضورياً لدى رأس المال البشري عند إنشاء الطلب'],
+  ['SYS', 's', 'فتح توقيعات المرحلة الأولى', 'بريد برابط توقيع آمن لكل موقّع وبديله'],
+  ['SUB', 'h', 'توقيع البنود الفرعية', 'مثل سحب الجهاز وإيقاف الحسابات — مرحلة بعد مرحلة، قبل رئيس الجهة'],
+  ['DEPT', 'h', 'توقيع الجهة', 'إخلاء طرف، أو تعليق مع ملاحظة؛ ويوقّع البديل «بالإنابة» عند الحاجة'],
+  ['HR', 'r', 'معالجة التعليق', 'تصله الملاحظة بالبريد؛ يتابع التسوية، أو يعيد الإرسال، أو يغيّر الموقّع — ثم يوقّع صاحب التعليق'],
+  ['SYS', 's', 'المرحلة التالية والتذكير', 'تُفتح المرحلة التالية تلقائياً، ويُذكَّر من تأخر توقيعه يومياً'],
+  ['EMP', 'h', 'إقرار الموظف', 'بعد اكتمال الجهات: برابط التوقيع أو حضورياً'],
+  ['FM', 'h', 'اعتماد المدير المالي', 'بعد إقرار الموظف'],
+  ['HRM', 'h', 'الاعتماد النهائي', 'آخر توقيع في الدورة'],
+  ['SYS', 's', 'إصدار النموذج النهائي', 'PDF في صفحة A4 واحدة، يُحفظ في مجلد الطلب ويُرسل للموظف ومنشئ الطلب والمعتمدين'],
+  ['HR', 'r', 'إلغاء الطلب (عند الحاجة)', 'قبل الاكتمال فقط، مع ذكر السبب']
+];
+function helpLanes() {
+  const head = '<tr><th class="ln-n">#</th>' + LANES.map(l => '<th><i data-lucide="' + l[2] + '"></i><br>' + l[1] + '</th>').join('') + '</tr>';
+  const rows = LANE_ROWS.map((r, i) => '<tr><td class="ln-n">' + (i + 1) + '</td>' + LANES.map(l => '<td>' + (l[0] === r[0] ? '<div class="lbox k-' + r[1] + '"><b>' + r[2] + '</b><small>' + r[3] + '</small></div>' : '') + '</td>').join('') + '</tr>').join('');
+  return '<h3><i data-lucide="columns-3"></i>مخطط سير العمل — من يفعل ماذا</h3>' +
+    '<p class="hint">كل عمود مسؤول، والصفوف بترتيب حدوثها. <span class="lg k-h">إجراء بشري</span> <span class="lg k-s">إجراء آلي</span> <span class="lg k-r">تعليق / تسوية / إلغاء</span></p>' +
+    '<div class="lanes-w"><table class="lanes">' + head + rows + '</table></div>' +
+    '<div class="ackbox" style="margin-top:10px"><b>حسب المسار:</b> في <b>المتوازي</b> تُفتح كل الجهات معاً، وفي <b>المتتالي</b> جهة بعد جهة، وفي <b>المختلط</b> حسب رقم المرحلة لكل جهة. البنود الفرعية تُوقَّع دائماً قبل رئيس جهتها.</div>';
+}
+
+/* ---------- cycle diagram (SVG) ---------- */
+function helpCycleSvg() {
+  const W = 760, cx = 380, NW = 300, NH = 44;
+  let o = '';
+  const t = (x, y, s, cls) => '<text x="' + x + '" y="' + y + '" class="' + (cls || 't') + '" text-anchor="middle" direction="rtl">' + esc(s) + '</text>';
+  const box = (x, y, w, h, k, l1, l2) => '<rect x="' + (x - w / 2) + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (k === 'pill' || k === 'end' ? h / 2 : 6) + '" class="b-' + k + '"/>' +
+    (l2 ? t(x, y + h / 2 - 3, l1, 'tb') + t(x, y + h / 2 + 13, l2, 'ts') : t(x, y + h / 2 + 5, l1, 'tb'));
+  const dia = (x, y, l) => '<polygon points="' + x + ',' + y + ' ' + (x + 105) + ',' + (y + 32) + ' ' + x + ',' + (y + 64) + ' ' + (x - 105) + ',' + (y + 32) + '" class="b-d"/>' + t(x, y + 37, l, 'tb');
+  const ln = (pts, cls, lab, lx, ly) => '<polyline points="' + pts + '" class="ar ' + (cls || '') + '" marker-end="url(#ah' + (cls === 'or' ? 'o' : '') + ')"/>' + (lab ? t(lx, ly, lab, 'tl') : '');
+  // nodes
+  o += box(cx, 10, NW, NH, 'pill', 'طلب إخلاء طرف جديد', 'رأس المال البشري يُدخل البيانات ويختار المسار');
+  o += box(cx, 84, NW, NH, 's', 'فتح توقيعات المرحلة الحالية', 'بريد برابط آمن للموقّع وبديله');
+  o += dia(cx, 160, 'للجهة بنود فرعية؟');
+  o += box(620, 170, 220, NH, 'h', 'البنود الفرعية', 'المرحلة 1 ثم 2 — كلٌّ بموقّعه');
+  o += box(cx, 262, NW, NH, 'h', 'توقيع رئيس الجهة أو بديله', 'إخلاء طرف · أو تعليق مع ملاحظة');
+  o += dia(cx, 338, 'تعليق؟');
+  o += box(130, 348, 220, NH, 'r', 'تسوية الملاحظة', 'إشعار رأس المال البشري · إعادة الإرسال');
+  o += dia(cx, 440, 'اكتملت كل الجهات؟');
+  o += box(620, 450, 220, NH, 's', 'المرحلة التالية', 'متتالٍ / مختلط · تذكير يومي');
+  o += box(cx, 542, NW, NH, 'h', 'إقرار الموظف', 'برابط أو حضورياً لدى رأس المال البشري');
+  o += box(cx, 612, NW, NH, 'h', 'اعتماد المدير المالي', '');
+  o += box(cx, 682, NW, NH, 'h', 'الاعتماد النهائي — مدير الموارد البشرية', '');
+  o += box(cx, 756, NW + 60, 50, 'end', 'مكتمل: النموذج النهائي PDF', 'يُحفظ في مجلد الطلب ويُرسل للموظف (الجامعي والشخصي) والمعتمدين');
+  o += box(118, 612, 176, NH, 'x', 'إلغاء الطلب', 'رأس المال البشري — قبل الاكتمال');
+  // arrows
+  o += ln(cx + ',54 ' + cx + ',82');
+  o += ln(cx + ',128 ' + cx + ',158');
+  o += ln((cx + 105) + ',192 ' + 510 + ',192', '', 'نعم', 488, 184);
+  o += ln('620,214 620,284 532,284');
+  o += ln(cx + ',224 ' + cx + ',260', '', 'لا', cx + 14, 246);
+  o += ln(cx + ',306 ' + cx + ',336');
+  o += ln((cx - 105) + ',370 ' + 242 + ',370', 'or', 'نعم', 262, 362);
+  o += ln('130,348 130,284 228,284', 'or');
+  o += ln(cx + ',402 ' + cx + ',438', '', 'لا', cx + 14, 424);
+  o += ln((cx + 105) + ',472 ' + 508 + ',472', '', 'لا', 488, 464);
+  o += ln('730,472 742,472 742,106 532,106');
+  o += ln(cx + ',504 ' + cx + ',540', '', 'نعم', cx + 18, 526);
+  o += ln(cx + ',586 ' + cx + ',610');
+  o += ln(cx + ',656 ' + cx + ',680');
+  o += ln(cx + ',726 ' + cx + ',754');
+  o += '<line x1="118" y1="610" x2="118" y2="420" class="ar dash"/>' + t(118, 412, 'متاح في أي مرحلة قبل الاكتمال', 'tl');
+  return '<svg viewBox="0 0 ' + W + ' 816" role="img" aria-label="دورة إخلاء الطرف الكاملة" xmlns="http://www.w3.org/2000/svg">' +
+    '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b5a80"/></marker>' +
+    '<marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b26b00"/></marker></defs>' + o + '</svg>';
+}
+
+/* ---------- tracking ---------- */
+const REQ_ST = { IN_DEPTS: 'قيد توقيع الجهات', IN_FINAL: 'قيد الاعتماد النهائي', COMPLETED: 'مكتمل', CANCELLED: 'ملغى' };
+function helpTrackHtml() {
+  const by = {}, order = [];
+  [...LIST.reqs].sort((a, b) => a.ReqID < b.ReqID ? 1 : -1).forEach(r => { const s = REQ_ST[r.Status] || r.Status; if (!by[s]) { by[s] = []; order.push(s); } by[s].push(r); });
+  const opts = order.map(s => '<optgroup label="' + esc(s) + ' (' + by[s].length + ')">' + by[s].map(r => '<option value="' + esc(r.ReqID) + '">' + esc(r.ReqID) + ' — ' + esc(r.EmpName || '') + (r.Dept ? ' · ' + esc(r.Dept) : '') + '</option>').join('') + '</optgroup>').join('');
+  return '<h3><i data-lucide="map-pin"></i>تتبّع طلب</h3>' +
+    '<div class="row"><select id="hTrk" style="flex:1;min-width:240px;max-width:560px" aria-label="اختر طلب إخلاء الطرف"><option value="">— اختر الطلب من القائمة —</option>' + opts + '</select>' +
+    '<input id="hTrkNo" class="en" placeholder="أو اكتب الرقم CL-2026-0001" style="width:220px"></div>' +
+    (LIST.reqs.length ? '' : '<div class="hint" style="margin-top:6px">لا توجد طلبات متاحة لك حالياً.</div>') +
+    '<div id="hTrkOut" style="margin-top:10px"></div>';
+}
+function bindTrack() {
+  const s = $('#hTrk'), n = $('#hTrkNo'); if (!s) return;
+  s.onchange = () => { n.value = ''; trackShow(s.value); };
+  n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); trackShow(n.value); } };
+  n.onchange = () => trackShow(n.value);
+}
+function trackShow(v) {
+  const id = String(v || '').trim().toUpperCase(), out = $('#hTrkOut');
+  if (!id) { out.innerHTML = ''; return; }
+  const r = LIST.reqs.find(x => String(x.ReqID).toUpperCase() === id);
+  if (!r) { out.innerHTML = '<div class="ackbox" style="border-color:var(--err);background:var(--errl)">لم يُعثر على الطلب <b class="en">' + esc(id) + '</b> ضمن الطلبات المتاحة لك. تأكد من الرقم (مثال <span class="en">CL-2026-0001</span>).</div>'; return; }
+  const st = stepsOfReq(r.ReqID), wait = st.filter(x => x.Status === 'PENDING' || x.Status === 'HOLD');
+  const who = s => esc(s.SignerName || s.SignerEmail) + (s.AltEmail ? ' <small class="hint">· البديل ' + esc(s.AltName || s.AltEmail) + '</small>' : '');
+  out.innerHTML = '<div class="trk"><div class="trk-h"><b class="en">' + esc(r.ReqID) + '</b> — ' + esc(r.EmpName || '') + ' <span class="chip st-' + esc(r.Status) + '">' + esc(REQ_ST[r.Status] || r.Status) + '</span></div>' + prog(r) +
+    '<div class="trk-g"><div><small>المرحلة الحالية</small><b>' + esc(r.CurrentStepLabel || '—') + '</b></div><div><small>تاريخ الإنشاء</small><b class="en">' + esc(String(r.CreatedAt || '').slice(0, 10)) + '</b></div>' +
+    (r.Status === 'COMPLETED' ? '<div><small>اكتمل في</small><b class="en">' + esc(String(r.CompletedAt || '').slice(0, 10)) + '</b></div>' : '') + '</div>' +
+    (wait.length ? '<table class="tw" style="margin-top:8px"><tr><th>بانتظار</th><th>الموقّع</th><th>الحالة</th><th>منذ</th></tr>' + wait.map(s => '<tr><td>' + esc(typeof stepLabel === 'function' ? stepLabel(s) : s.LabelAr) + '</td><td>' + who(s) + '</td><td>' + schip(s.Status) + '</td><td>' + (s.RequestedAt ? ageDays(s.RequestedAt) + ' يوم' : '—') + '</td></tr>').join('') + '</table>' : '') +
+    (r.Status === 'CANCELLED' && r.CancelledReason ? '<div class="hint">سبب الإلغاء: ' + esc(r.CancelledReason) + '</div>' : '') +
+    '<div class="row" style="margin-top:8px"><button class="btn" onclick="openReq(\'' + esc(r.ReqID) + '\')"><i data-lucide="external-link"></i>فتح الطلب ومساره</button></div></div>';
+  icons();
+}
+
+/* ---------- FAQ ---------- */
+function helpFaq() {
+  const q = [
+    ['وصلني رابط التوقيع لكن الزر غير متاح؟', 'لم يحن دورك بعد: في المسار المتتالي أو المختلط تنتظر جهتك انتهاء المرحلة السابقة، وتوقيع رئيس الجهة يُفتح بعد اكتمال بنودها الفرعية. سيصلك بريد عند حلول دورك.'],
+    ['ما الفرق بين «إخلاء طرف» و«تعليق»؟', '«إخلاء طرف» يعني لا توجد مستحقات أو التزامات على الموظف لدى جهتك، ويُختم توقيعك. «تعليق» يوقف جهتك مع ملاحظة إلزامية (مثل عهدة لم تُسلَّم)، ويُشعَر رأس المال البشري. بعد التسوية افتح الطلب نفسه ووقّع «إخلاء طرف».'],
+    ['سأكون في إجازة، من يوقّع عني؟', 'يحدد مدير النظام في «الإعدادات» بديلاً اختيارياً لكل جهة وللمدير المالي ومدير الموارد البشرية، وبديلاً للبنود الفرعية. يصل البديلَ بريدُ طلب التوقيع معك، ويظهر توقيعه في النموذج «بالإنابة عن …». ويمكن لرأس المال البشري تغيير موقّع خطوة معلّقة.'],
+    ['نسيت كلمة سر «توقيعي»؟', 'لا يمكن استرجاعها لأنها لا تُحفظ نصاً. احذف التوقيع المحفوظ من «توقيعي» واحفظه من جديد بكلمة سر جديدة (4–12 خانة). وبعد 5 محاولات خاطئة يُقفل التوقيع 15 دقيقة ويصلك إشعار.'],
+    ['هل يجب أن يكون للموظف حساب جامعي ليوقّع؟', 'لا. يستطيع رأس المال البشري أخذ توقيع الموظف حضورياً عند إنشاء الطلب أو من صفحة الطلب، ويُسجَّل «توقيع حضوري لدى رأس المال البشري».'],
+    ['أين أجد النموذج النهائي؟', 'بعد آخر اعتماد يُرسل PDF بالبريد للموظف (الجامعي والشخصي إن أُدخل) ومنشئ الطلب والمدير المالي ومدير الموارد البشرية، ويُحفظ في مجلد الطلب على Drive، ويُفتح من زر «النموذج PDF» في صفحة الطلب.'],
+    ['ما الفرق بين المسار المتوازي والمتتالي والمختلط؟', 'المتوازي: تصل كل الجهات معاً (الأسرع). المتتالي: جهة بعد جهة بالترتيب. المختلط: جهات المرحلة 1 معاً، ثم المرحلة 2 … حسب رقم المرحلة المحدد لكل جهة.'],
+    ['لم يوقّع أحد الموقّعين منذ أيام؟', 'ترسل المنصة تذكيراً يومياً تلقائياً لمن تجاوز المدة المحددة في الإعدادات، ويستطيع رأس المال البشري «إعادة إرسال» رابط التوقيع أو تغيير الموقّع من صفحة الطلب.'],
+    ['هل يمكن إلغاء طلب؟', 'نعم لرأس المال البشري قبل الاكتمال، مع ذكر السبب، وتُعطَّل روابط التوقيع المرسلة. الطلب المكتمل لا يُلغى.'],
+    ['لماذا لا أرى طلباً معيّناً؟', 'يرى كل مستخدم الطلبات التي أنشأها أو المطلوب منه توقيعها أو شارك فيها، ويرى رأس المال البشري ومن لديه صلاحية المشاهدة جميع الطلبات.'],
+    ['كيف أتأكد من صحة التوقيع؟', 'كل توقيع مرتبط بالحساب الجامعي والختم الزمني، وتُحفظ بصمته الرقمية SHA-256 وسجل الإجراءات في المنصة — افتح «سجل الإجراءات» من صفحة الطلب.']
+  ];
+  return '<h3><i data-lucide="circle-help"></i>أسئلة شائعة</h3>' + q.map(x => '<details><summary>' + x[0] + '</summary><p>' + x[1] + '</p></details>').join('');
+}
+</script>

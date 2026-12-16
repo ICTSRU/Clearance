@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.1';
+const APP_VERSION = '3.2';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -391,9 +391,10 @@ function doGet(e) {
   logAccess_(email, p.sign ? 'sign-link' : (p.req ? 'open-request' : 'app'));
   if (p.sign) return page_('Sign', { token: String(p.sign), email: email, name: nameOf_(email) }, 'توقيع إخلاء طرف');
   if (p.page === 'mysig') return page_('MySig', { email: email, name: nameOf_(email) }, 'توقيعي');
+  if (p.page === 'howto') return page_('HowTo', { email: email, name: nameOf_(email) }, 'كيفية التوقيع');
   const role = roleOf_(email);
   if (!role) return page_('Denied', { reason: 'list', email: email }, 'طلب صلاحية');
-  return page_('Index', { email: email, role: role, name: nameOf_(email), openReq: String(p.req || '') }, CONFIG.APP_TITLE);
+  return page_('Index', { email: email, role: role, name: nameOf_(email), openReq: String(p.req || ''), help: String(p.help || '').replace(/[^a-z]/g, '') }, CONFIG.APP_TITLE);
 }
 
 function page_(file, data, title) {
@@ -1163,6 +1164,7 @@ function sendSignRequest_(s, r) {
     [['الموظف', r.EmpName + ' (' + r.EmpNo + ')'], ['الإدارة', r.Dept], ['الوظيفة', r.JobTitle], ['آخر يوم عمل', d10_(r.LastWorkDay)], ['سبب ترك العمل', r.Reason], [s.Phase === 'SUB' ? 'البند المطلوب' : 'الجهة المطلوبة', subLabel_(s)]]
       .map(function (x) { return '<tr><td style="padding:3px 10px;color:#6b5a80">' + x[0] + '</td><td style="padding:3px 10px;font-weight:bold">' + esc_(x[1]) + '</td></tr>'; }).join('') + '</table>' +
     '<p style="margin:22px 0"><a href="' + url + '" style="background:#501e8c;color:#fff;padding:11px 22px;border-radius:4px;text-decoration:none;font-weight:bold">مراجعة الطلب والتوقيع</a></p>' +
+    '<p style="font-size:12px;color:#6b5a80">أول مرة؟ <a href="' + getAppUrl() + '?page=howto" style="color:#0a6eaa">شاهد كيفية التوقيع</a> (دليل مصوّر بالخطوات).</p>' +
     '<p style="color:#6b5a80;font-size:12px">لا يُفتح الرابط إلا بالدخول بالحساب الجامعي ' + esc_(s.SignerEmail) + (s.AltEmail ? ' أو حساب البديل ' + esc_(s.AltEmail) : '') + '. إن وُجدت مستحقات أو ملاحظات تمنع الإخلاء يمكنكم «تعليق الإخلاء» مع ذكرها.</p>';
   sendMail_([s.SignerEmail].concat(s.AltEmail && isDomain_(s.AltEmail) ? [s.AltEmail] : []).join(','), 'مطلوب توقيعكم — إخلاء طرف ' + r.EmpName + ' · ' + r.ReqID, mailWrap_('طلب توقيع إخلاء طرف', body));
 }

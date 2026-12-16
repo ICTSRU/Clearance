@@ -15,7 +15,7 @@
     <div class="t1">منصة إخلاء الطرف <span class="badge en" id="verBadge"></span></div>
     <div class="t2">نموذج إخلاء طرف <span class="en">HR03P</span> — توقيعات إلكترونية متوازية أو متتالية للجهات · رأس المال البشري · ITOC</div>
   </div>
-  <div class="userchip" id="userChip"></div>
+  <div class="row hero-r"><button class="hbtn" id="btnHelp" aria-haspopup="menu" aria-expanded="false" title="المساعدة: كيفية التوقيع، مخطط سير العمل، تتبّع طلب"><i data-lucide="life-buoy"></i>المساعدة</button><div class="userchip" id="userChip"></div></div>
 </div>
 
 <nav class="tabs no-print" id="tabs">
@@ -109,6 +109,7 @@
 
   <!-- ========== Request view ========== -->
   <section id="v-req" class="hidden"><div id="reqView"></div></section>
+  <section id="v-help" class="hidden"><div id="helpView"></div></section>
 
   <!-- ========== Users ========== -->
   <section id="v-usr" class="hidden">
@@ -142,6 +143,7 @@
 
 <div id="ftr"></div>
 <?!= include('Common'); ?>
+<?!= include('Help'); ?>
 <script>
 let B = null, LIST = { reqs: [], steps: [] }, CUR = null, ROUTE = [], FIN = {}, EMP_BOX = null, ADM = null;
 const has = p => !!B && B.perms.indexOf(p) > -1;
@@ -160,7 +162,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'mysig') { window.open(B.url + '?page=mysig', '_top'); return; } show(b.dataset.v); };
   if (has('create')) buildNew();
   fillStatusFilter();
-  show('dash');
+  initHelp();
+  if (BOOT.help) { openHelp(BOOT.help); } else show('dash');
   if (BOOT.openReq) openReq(BOOT.openReq);
   if (has('users')) api('getAdminData').then(d => setAccBadge(d.requests.length)).catch(() => { });
   icons();
@@ -174,6 +177,7 @@ function show(v, noLoad) {
   if (!noLoad && ['dash', 'reg', 'mine'].indexOf(v) > -1) loadList();
   if (v === 'usr' || v === 'adm') loadAdmin();
   if (v === 'new') resizePads();
+  if (v === 'help') renderHelp();
   window.scrollTo(0, 0);
 }
 

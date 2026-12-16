@@ -163,6 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (has('create')) buildNew();
   fillStatusFilter();
   initHelp();
+  mountRefresh($('.hero .hero-r'), refreshView, refreshGuard);
   if (BOOT.help) { openHelp(BOOT.help); } else show('dash');
   if (BOOT.openReq) openReq(BOOT.openReq);
   if (has('users')) api('getAdminData').then(d => setAccBadge(d.requests.length)).catch(() => { });
@@ -179,6 +180,33 @@ function show(v, noLoad) {
   if (v === 'new') resizePads();
   if (v === 'help') renderHelp();
   window.scrollTo(0, 0);
+}
+
+/* ================= Refresh (button + auto every minute) ================= */
+const curView = () => { const s = $$('main>section').find(x => !x.classList.contains('hidden')); return s ? s.id.slice(2) : 'dash'; };
+function refreshGuard() {
+  const v = curView();
+  if ($('.modal')) return 'نافذة مفتوحة لم تُكمل';
+  if (v === 'adm' && DIRTY) return 'تعديلات غير محفوظة في دليل الموقّعين';
+  if (v === 'req' && hasWork($('#v-req .signp'))) return 'توقيع أو ملاحظة لم تُرسل بعد';
+  if (v === 'usr' && ['#uEmail', '#uName'].some(x => $(x) && $(x).value.trim())) return 'بيانات مستخدم لم تُحفظ';
+  return '';
+}
+async function refreshView() {
+  const v = curView(), y = window.scrollY;
+  if (v === 'req' && CUR) { CUR = await api('getRequest', CUR.req.ReqID); renderReq(); }
+  if (v === 'usr' || v === 'adm') {
+    ADM = await api('getAdminData'); if (has('users')) { renderUsers(); setAccBadge(ADM.requests.length); }
+    if (v === 'adm' && has('settings') && !DIRTY) { const nb = await api('getBootstrap'); B.directory = nb.directory; B.subItems = nb.subItems; SUBS = null; renderSettings(); }
+  }
+  // lists & badges refresh on every view (the new-request form is never touched)
+  LIST = await api('listRequests'); renderDash(); renderReg(); renderMine();
+  if (v === 'help' && $('#h-track')) {
+    const sel = $('#hTrk') ? $('#hTrk').value : '', no = $('#hTrkNo') ? $('#hTrkNo').value : '';
+    $('#h-track').innerHTML = helpTrackHtml(); bindTrack(); icons();
+    if (sel && $('#hTrk').querySelector('option[value="' + sel + '"]')) { $('#hTrk').value = sel; trackShow(sel); } else if (no) { $('#hTrkNo').value = no; trackShow(no); }
+  }
+  window.scrollTo(0, y);
 }
 
 /* ================= Lists ================= */

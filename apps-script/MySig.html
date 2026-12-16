@@ -84,6 +84,7 @@ async function run(fn, ok) {
 }
 function refreshInfo() { api('getMySignature').then(r => { INFO = r; render(); }).catch(e => toast(e.message, 'err')); }
 refreshInfo();
+mountRefresh($('.hero > .row'), async () => { INFO = await api('getMySignature'); render(); }, () => hasWork(document.querySelector('main')) ? 'توقيع أو كلمة سر قيد الإدخال' : '');
 $('#save').onclick = async () => {
   try {
     const v = box.value();

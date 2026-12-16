@@ -9,7 +9,7 @@
 <body>
 <script>const BOOT = <?!= boot ?>;</script>
 <div id="hdr"></div>
-<div class="sru-tech-bg hero"><div><div class="t1">منصة إخلاء الطرف <span class="badge en" id="verBadge"></span></div><div class="t2">تقنية المعلومات · ITOC</div></div></div>
+<div class="sru-tech-bg hero"><div><div class="t1">منصة إخلاء الطرف <span class="badge en" id="verBadge"></span></div><div class="t2">تقنية المعلومات · ITOC</div></div><div class="row" id="rfHost"></div></div>
 <main><div class="card" style="text-align:center;padding:40px" id="box"></div></main>
 <div id="ftr"></div>
 <?!= include('Common'); ?>
@@ -18,6 +18,8 @@ $('#hdr').innerHTML = brandHeader(BOOT.config);
 $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
 $('#verBadge').textContent = 'v' + BOOT.version;
 const B = $('#box');
+// pending access: «تحديث» (or auto every minute) re-opens the platform — it enters as soon as access is approved
+if (BOOT.reason === 'list') mountRefresh($('#rfHost'), () => { window.top.location.href = BOOT.config.appUrl; return new Promise(() => { }); }, () => hasWork($('#box')) ? 'سبب الطلب الذي تكتبه' : '');
 if (BOOT.reason === 'domain') {
   B.innerHTML = '<div style="font-size:42px">🔒</div><h2 style="color:var(--p)">الدخول بحساب الجامعة فقط</h2><p>هذه المنصة متاحة لحسابات <b class="en">@' + esc(BOOT.config.domain) + '</b> فقط.' + (BOOT.email ? '<br>الحساب الحالي: <span class="en">' + esc(BOOT.email) + '</span>' : '') + '</p><p class="hint">المتصفح مسجّل حالياً بحساب غير جامعي. اختر حسابك الجامعي للمتابعة.</p>' +
     '<a class="btn" href="' + esc(BOOT.config.switchUrl) + '" target="_top" style="display:inline-flex;margin-top:8px">الدخول بحساب ' + esc('@' + BOOT.config.domain) + '</a>';

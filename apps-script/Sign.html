@@ -25,7 +25,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('#verBadge').textContent = 'v' + BOOT.version;
   $('#userChip').innerHTML = '✔ ' + esc(BOOT.email) + ' · <a href="' + esc(BOOT.config.switchUrl) + '" target="_top" style="color:#bfe6ff">تبديل الحساب</a>';
   $('#mySigLink').href = BOOT.config.appUrl + '?page=mysig'; $('#appLink').href = BOOT.config.appUrl; $('#howLink').href = BOOT.config.appUrl + '?page=howto';
+  mountRefresh($('.hero > .row'), () => loadSign(true), () => hasWork($('#sp')) ? 'توقيع أو ملاحظة لم تُرسل بعد' : '');
+  await loadSign(false);
+});
+/** Loads (or re-loads on «تحديث») the request behind the secure link. */
+async function loadSign(isRefresh) {
   const M = $('#main');
+  if (isRefresh && M.dataset.final === '1') return; // already signed/held in this page: nothing to refresh
   try {
     const r = await api('getSignRequest', BOOT.token);
     if (r.state === 'invalid') return M.innerHTML = msg('رابط غير صالح', 'رابط التوقيع غير صالح أو استُبدل برابط أحدث، أو أُلغي الطلب. تواصل مع إدارة رأس المال البشري.');
@@ -46,12 +52,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         M.innerHTML = a.decision === 'HOLD'
           ? msg('تم تعليق الإخلاء', 'سُجّلت ملاحظاتك وأُشعرت إدارة رأس المال البشري. يمكنك فتح الرابط نفسه لاحقاً للتوقيع بالإخلاء بعد معالجتها.', true)
           : msg('تم التوقيع بنجاح', 'تم توثيق توقيعك على طلب إخلاء الطرف ' + esc(q.ReqID) + '، وانتقل الطلب إلى الخطوة التالية في المسار.', true);
-        window.scrollTo(0, 0);
+        M.dataset.final = '1'; window.scrollTo(0, 0);
       }
     });
     icons(); resizePads();
-  } catch (e) { M.innerHTML = msg('تعذر فتح الطلب', esc(e.message)); }
-});
+  } catch (e) { if (isRefresh) throw e; M.innerHTML = msg('تعذر فتح الطلب', esc(e.message)); }
+}
 function msg(t, b, ok) { return '<div class="card" style="text-align:center;padding:40px"><div style="font-size:42px">' + (ok ? '✅' : '⚠️') + '</div><h2 style="color:var(--p)">' + t + '</h2><p>' + b + '</p></div>'; }
 </script>
 </body>

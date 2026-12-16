@@ -40,11 +40,11 @@ function SigPad(canvas) {
   canvas.addEventListener('pointerdown', e => { setup(); drawing = true; last = pos(e); try { canvas.setPointerCapture(e.pointerId); } catch (x) { } e.preventDefault(); });
   canvas.addEventListener('pointermove', e => {
     if (!drawing) return; const p = pos(e);
-    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; empty = false; e.preventDefault();
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; empty = false; canvas.dataset.ink = '1'; e.preventDefault();
   });
   ['pointerup', 'pointercancel'].forEach(t => canvas.addEventListener(t, () => drawing = false));
   const api = {
-    clear() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); empty = true; },
+    clear() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); empty = true; delete canvas.dataset.ink; },
     isEmpty: () => empty, toDataURL: () => canvas.toDataURL('image/png'), resize: setup
   };
   PADS.push(api);
@@ -181,6 +181,60 @@ function stepLabel(s) { return s.Phase === 'SUB' ? (s.ParentLabel || '') + ' ›
 function chip(st) { return '<span class="chip st-' + esc(st) + '">' + esc(STATUS_AR[st] || st) + '</span>'; }
 function schip(st) { return '<span class="chip ss-' + esc(st) + '">' + esc(STEP_AR[st] || st) + '</span>'; }
 function icons() { try { lucide.createIcons(); } catch (e) { } }
+
+/* ================= Refresh control (every page): highlighted «تحديث» + optional auto-refresh every minute =================
+   mountRefresh(host, refreshFn, guardFn): guardFn() returns a reason string when refreshing now would discard work
+   (a signature being drawn, unsaved edits…) — auto-refresh then waits, and a manual click asks first. */
+const RF = { fn: null, guard: null, left: 60, period: 60, on: false, running: false, timer: null, held: '' };
+const RF_KEY = 'clearance.autoRefresh';
+function hasWork(scope) {
+  if (!scope) return false;
+  if ($$('canvas[data-ink="1"]', scope).length) return true;
+  if ($$('textarea', scope).some(t => t.value.trim())) return true;
+  if ($$('input[type=password]', scope).some(i => i.value)) return true;
+  if ($$('input[type=file]', scope).some(i => i.files && i.files.length)) return true;
+  return false;
+}
+function mountRefresh(host, fn, guard) {
+  if (!host) return;
+  RF.fn = fn; RF.guard = guard || (() => '');
+  host.insertAdjacentHTML('afterbegin', '<div class="rfbox no-print" role="group" aria-label="تحديث البيانات">' +
+    '<button class="rbtn" id="rfBtn" type="button" title="تحديث البيانات الآن"><svg class="rfi" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>تحديث</span></button>' +
+    '<label class="rfauto" title="تحديث تلقائي كل دقيقة — يتوقف مؤقتاً أثناء التوقيع أو التعديل"><input type="checkbox" id="rfAuto"><span>تلقائي كل دقيقة</span><b id="rfCnt" class="en"></b></label>' +
+    '<small id="rfLast" class="rflast"></small></div>');
+  let saved = false; try { saved = localStorage.getItem(RF_KEY) === '1'; } catch (e) { }
+  $('#rfAuto').checked = saved; RF.on = saved;
+  $('#rfBtn').onclick = () => doRefresh(false);
+  $('#rfAuto').onchange = e => { RF.on = e.target.checked; RF.left = RF.period; try { localStorage.setItem(RF_KEY, RF.on ? '1' : '0'); } catch (x) { } rfPaint(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && RF.on && RF.left <= 0) doRefresh(true); });
+  clearInterval(RF.timer);
+  RF.timer = setInterval(() => {
+    if (!RF.on || RF.running) return rfPaint();
+    if (document.hidden) return rfPaint();
+    if (RF.left > 0) RF.left--;
+    if (RF.left <= 0) doRefresh(true); else rfPaint();
+  }, 1000);
+  rfStamp(); rfPaint();
+}
+function rfPaint() {
+  const c = $('#rfCnt'), b = $('#rfBtn'); if (!c) return;
+  b.classList.toggle('auto', RF.on);
+  c.textContent = !RF.on ? '' : (document.hidden ? '⏸' : (RF.held ? 'مؤجّل · ' : '') + RF.left + 'ث');
+  c.title = RF.held ? 'التحديث التلقائي مؤجّل: ' + RF.held + ' — سيُعاد المحاولة تلقائياً' : '';
+}
+function rfStamp() { const l = $('#rfLast'); if (l) l.textContent = 'آخر تحديث ' + new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+async function doRefresh(auto) {
+  if (RF.running || !RF.fn) return;
+  const why = RF.guard();
+  if (why) {
+    if (auto) { RF.held = why; RF.left = 15; rfPaint(); return; } // keep the work, retry in 15 s
+    if (!confirm('التحديث الآن سيمسح: ' + why + '.\nهل تريد التحديث على أي حال؟')) return;
+  }
+  RF.held = ''; RF.running = true; const b = $('#rfBtn'); b.classList.add('spin'); b.disabled = true;
+  try { await RF.fn(auto); rfStamp(); if (!auto) toast('تم تحديث البيانات', 'ok'); else { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 900); } }
+  catch (e) { if (!auto) toast('تعذّر التحديث: ' + (e.message || e), 'err'); }
+  finally { RF.running = false; RF.left = RF.period; b.classList.remove('spin'); b.disabled = false; rfPaint(); }
+}
 
 /* ============ المسار والخطوات التالية — pipeline renderer ============ */
 const PIPE_ICON = { done: '✓', active: '●', hold: '!', todo: '', cancel: '✕' };

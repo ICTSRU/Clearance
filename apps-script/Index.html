@@ -47,7 +47,6 @@
           <div class="f"><label>الوظيفة <span class="en hint">JOB TITLE</span> <span class="rq">*</span></label><input name="jobTitle" required></div>
           <div class="f"><label>تاريخ التعيين <span class="en hint">JOINING DATE</span></label><input name="joiningDate" type="date"></div>
           <div class="f"><label>الإدارة <span class="en hint">DEPT</span> <span class="rq">*</span></label><select name="dept" id="deptSel" required><option value="">— اختر الإدارة —</option></select></div>
-          <div class="f"><label>القسم <span class="en hint">SECTION</span></label><input name="section" list="deptList" placeholder="اختر من القائمة أو اكتب القسم"><datalist id="deptList"></datalist></div>
           <div class="f"><label>البريد الجامعي <span class="en hint">EMAIL</span></label><input name="email" type="email" class="en" placeholder="name@sr.edu.sa"><small class="fh">لإرسال طلب توقيع الموظف</small></div>
           <div class="f"><label>البريد الشخصي <span class="en hint">PERSONAL EMAIL</span></label><input name="personalEmail" type="email" class="en" placeholder="name@gmail.com"><small class="fh">تصله نسخة PDF عند الاكتمال</small></div>
           <div class="f"><label>الجوال <span class="en hint">MOBILE</span></label><input name="mobile" class="en" placeholder="05xxxxxxxx"></div>
@@ -390,7 +389,6 @@ async function stepAction(act, sid) {
 function buildNew() {
   const sel = $('#deptSel');
   sel.innerHTML = '<option value="">— اختر الإدارة —</option>' + B.deptGroups.map(g => '<optgroup label="' + esc(g.label) + '">' + g.items.map(n => '<option>' + esc(n) + '</option>').join('') + '</optgroup>').join('');
-  $('#deptList').innerHTML = B.deptGroups.map(g => g.items.map(n => '<option value="' + esc(n) + '">').join('')).join('');
   $('#reasonSel').innerHTML = '<option value="">— اختر —</option>' + B.reasons.map(x => '<option>' + esc(x) + '</option>').join('');
   $('#reasonSel').onchange = () => $('#reasonDet').classList.toggle('hidden', $('#reasonSel').value !== 'أخرى');
   $('#modes').innerHTML = ['PARALLEL', 'SEQUENTIAL', 'MIXED'].map(m => '<label class="mode"><input type="radio" name="mode" value="' + m + '"><div><b>' +
@@ -504,7 +502,7 @@ async function submitNew(ev) {
   const F = Object.fromEntries(new FormData($('#fNew')).entries());
   try {
     const p = {
-      emp: { name: F.name.trim(), empNo: F.empNo.trim(), email: F.email.trim(), mobile: F.mobile.trim(), jobTitle: F.jobTitle.trim(), dept: F.dept, section: F.section.trim(), joiningDate: F.joiningDate, personalEmail: (F.personalEmail || '').trim() },
+      emp: { name: F.name.trim(), empNo: F.empNo.trim(), email: F.email.trim(), mobile: F.mobile.trim(), jobTitle: F.jobTitle.trim(), dept: F.dept, section: '', joiningDate: F.joiningDate, personalEmail: (F.personalEmail || '').trim() },
       lastWorkDay: F.lastWorkDay, clearanceStartDate: F.clearanceStartDate, reason: F.reason, reasonDetails: (F.reasonDetails || '').trim(),
       acting: { name: F.actingName.trim(), email: F.actingEmail.trim() }, notes: F.notes.trim(), mode: modeVal(),
       steps: ROUTE.map(r => ({ key: r.key, included: r.included, seq: r.seq, name: r.name, title: r.title, email: r.email }))

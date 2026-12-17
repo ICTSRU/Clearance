@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -1413,7 +1413,9 @@ function docHtml_(f) {
     '<table class="band c3grid"><colgroup><col style="width:12%"><col style="width:22%"><col style="width:12%"><col style="width:21%"><col style="width:12%"><col style="width:21%"></colgroup>' +
       '<tr><th class="cap" colspan="6">بيانات الموظف وترك العمل / <span class="en">Employee &amp; Leaving Details</span></th></tr>' +
       '<tr>' + cell('اسم الموظف', 'Employee Name', '<span class="gnm">' + esc_(r.EmpName) + '</span>') + cell('الرقم الوظيفي', 'Emp No.', '<span class="en">' + esc_(r.EmpNo) + '</span>') + cell('الوظيفة', 'Job Title', esc_(r.JobTitle)) + '</tr>' +
-      '<tr>' + cell('الإدارة', 'Department', esc_(r.Dept), 3) + cell('القسم', 'Section', esc_(r.Section && r.Section !== r.Dept ? r.Section : '—')) + '</tr>' +
+      '<tr>' + (r.Section && r.Section !== r.Dept // the Section field was removed from the form (v3.5); older requests keep their section cell
+        ? cell('الإدارة', 'Department', esc_(r.Dept), 3) + cell('القسم', 'Section', esc_(r.Section))
+        : cell('الإدارة', 'Department', esc_(r.Dept), 5)) + '</tr>' +
       '<tr>' + cell('تاريخ التعيين', 'Joining Date', '<span class="en">' + esc_(d10_(r.JoiningDate) || '—') + '</span>') + cell('بدء إخلاء الطرف', 'Clearance Start', '<span class="en">' + esc_(d10_(r.ClearanceStartDate)) + '</span>') + cell('آخر يوم عمل', 'Last Work Day', '<span class="en">' + esc_(d10_(r.LastWorkDay)) + '</span>') + '</tr>' +
       '<tr>' + cell('سبب ترك العمل', 'Reason of Leaving', esc_(reasonTxt)) + cell('القائم بالأعمال', 'Acting Employee', esc_(r.ActingEmployee || '—')) + cell('البريد الجامعي / الشخصي', 'University / Personal Email', '<span class="en">' + esc_(r.EmpEmail || '—') + '</span>' + (r.EmpPersonalEmail ? '<small class="en" style="text-align:right">' + esc_(r.EmpPersonalEmail) + '</small>' : '')) + '</tr>' +
     '</table>' +

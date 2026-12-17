@@ -48,22 +48,22 @@
           <div class="f"><label>تاريخ التعيين <span class="en hint">JOINING DATE</span></label><input name="joiningDate" type="date"></div>
           <div class="f"><label>الإدارة <span class="en hint">DEPT</span> <span class="rq">*</span></label><select name="dept" id="deptSel" required><option value="">— اختر الإدارة —</option></select></div>
           <div class="f"><label>القسم <span class="en hint">SECTION</span></label><input name="section" list="deptList" placeholder="اختر من القائمة أو اكتب القسم"><datalist id="deptList"></datalist></div>
-          <div class="f"><label>البريد الجامعي للموظف <span class="hint">(لإرسال طلب توقيعه)</span></label><input name="email" type="email" class="en" placeholder="name@sr.edu.sa"></div>
-          <div class="f"><label>البريد الشخصي <span class="hint">(تصله نسخة PDF عند اكتمال إخلاء الطرف)</span></label><input name="personalEmail" type="email" class="en" placeholder="name@gmail.com"></div>
-          <div class="f"><label>الجوال</label><input name="mobile" class="en" placeholder="05xxxxxxxx"></div>
+          <div class="f"><label>البريد الجامعي <span class="en hint">EMAIL</span></label><input name="email" type="email" class="en" placeholder="name@sr.edu.sa"><small class="fh">لإرسال طلب توقيع الموظف</small></div>
+          <div class="f"><label>البريد الشخصي <span class="en hint">PERSONAL EMAIL</span></label><input name="personalEmail" type="email" class="en" placeholder="name@gmail.com"><small class="fh">تصله نسخة PDF عند الاكتمال</small></div>
+          <div class="f"><label>الجوال <span class="en hint">MOBILE</span></label><input name="mobile" class="en" placeholder="05xxxxxxxx"></div>
         </div>
       </div>
 
       <div class="card"><h3><span class="n">2</span>بيانات ترك العمل</h3>
         <div class="grid">
-          <div class="f"><label>تاريخ البدء بإخلاء الطرف <span class="en hint">CLEARANCE START DATE</span> <span class="rq">*</span></label><input name="clearanceStartDate" type="date" required></div>
-          <div class="f"><label>تاريخ آخر يوم عمل <span class="en hint">LAST WORK DAY</span> <span class="rq">*</span></label><input name="lastWorkDay" type="date" required></div>
-          <div class="f"><label>سبب ترك العمل <span class="en hint">Reason of leaving</span> <span class="rq">*</span></label><select name="reason" id="reasonSel" required></select></div>
+          <div class="f"><label>بدء إخلاء الطرف <span class="en hint">START DATE</span> <span class="rq">*</span></label><input name="clearanceStartDate" type="date" required></div>
+          <div class="f"><label>آخر يوم عمل <span class="en hint">LAST WORK DAY</span> <span class="rq">*</span></label><input name="lastWorkDay" type="date" required></div>
+          <div class="f"><label>سبب ترك العمل <span class="en hint">REASON</span> <span class="rq">*</span></label><select name="reason" id="reasonSel" required></select></div>
           <div class="f hidden" id="reasonDet"><label>توضيح السبب <span class="rq">*</span></label><input name="reasonDetails"></div>
-          <div class="f"><label>إسم القائم بالأعمال <span class="en hint">Acting employee</span></label><input name="actingName"></div>
-          <div class="f"><label>بريد القائم بالأعمال</label><input name="actingEmail" type="email" class="en" placeholder="name@sr.edu.sa"></div>
+          <div class="f"><label>القائم بالأعمال <span class="en hint">ACTING EMPLOYEE</span></label><input name="actingName"></div>
+          <div class="f"><label>بريد القائم بالأعمال <span class="en hint">EMAIL</span></label><input name="actingEmail" type="email" class="en" placeholder="name@sr.edu.sa"></div>
         </div>
-        <div class="f" style="margin-top:12px"><label>ملاحظات رأس المال البشري</label><textarea name="notes" placeholder="اختياري"></textarea></div>
+        <div class="f" style="margin-top:12px"><label>ملاحظات رأس المال البشري <span class="en hint">HR NOTES</span></label><textarea name="notes" placeholder="اختياري"></textarea></div>
       </div>
 
       <div class="card"><h3><span class="n">3</span>مسار توقيعات الجهات</h3>

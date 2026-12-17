@@ -391,8 +391,8 @@ function buildNew() {
   sel.innerHTML = '<option value="">— اختر الإدارة —</option>' + B.deptGroups.map(g => '<optgroup label="' + esc(g.label) + '">' + g.items.map(n => '<option>' + esc(n) + '</option>').join('') + '</optgroup>').join('');
   $('#reasonSel').innerHTML = '<option value="">— اختر —</option>' + B.reasons.map(x => '<option>' + esc(x) + '</option>').join('');
   $('#reasonSel').onchange = () => $('#reasonDet').classList.toggle('hidden', $('#reasonSel').value !== 'أخرى');
-  $('#modes').innerHTML = ['PARALLEL', 'SEQUENTIAL', 'MIXED'].map(m => '<label class="mode"><input type="radio" name="mode" value="' + m + '"><div><b>' +
-    { PARALLEL: 'متوازٍ', SEQUENTIAL: 'متتالٍ', MIXED: 'مختلط (مراحل)' }[m] + '</b><span>' + MODE_DESC[m] + '</span></div></label>').join('');
+  $('#modes').innerHTML = ['PARALLEL', 'SEQUENTIAL'].map(m => '<label class="mode"><input type="radio" name="mode" value="' + m + '"><div><b>' +
+    { PARALLEL: 'متوازٍ', SEQUENTIAL: 'متتالٍ' }[m] + '</b><span>' + MODE_DESC[m] + '</span></div></label>').join('');
   $('#modes').onchange = () => { renderRoute(); };
   $('#fNew').addEventListener('input', e => { if (e.target.closest('#fNew .grid') || e.target.name === 'name') updateNewPipe(); });
   $('#fNew').onsubmit = submitNew;
@@ -403,7 +403,7 @@ function resetNew() {
   $('#fNew').reset();
   $('#fNew [name=clearanceStartDate]').value = today();
   $('#reasonDet').classList.add('hidden');
-  const def = (B.settings.DEFAULT_MODE || 'PARALLEL');
+  const def = B.settings.DEFAULT_MODE === 'SEQUENTIAL' ? 'SEQUENTIAL' : 'PARALLEL'; // «مختلط» removed (v3.6)
   ($('#modes input[value=' + def + ']') || $('#modes input')).checked = true;
   ROUTE = B.directory.filter(d => d.phase === 'DEPT').map(d => ({ key: d.key, labelAr: d.labelAr, labelEn: d.labelEn, included: d.included, seq: d.seq || 1, name: d.name || '', title: d.title || '', email: d.email || '', perRequest: d.perRequest,
     subs: (B.subItems || []).filter(x => x.parent === d.key && x.active).map(x => ({ label: x.label, name: x.name || '', title: x.title || '', email: x.email || '', stage: x.stage || 1, included: true })),
@@ -588,10 +588,10 @@ function renderSettings() {
     '<td><input data-a="name" value="' + esc(ALTS[d.key].name) + '" placeholder="اسم البديل"></td>' +
     '<td><input data-a="title" value="' + esc(ALTS[d.key].title) + '" placeholder="المنصب"></td>' +
     '<td><input data-a="email" class="en" value="' + esc(ALTS[d.key].email) + '" placeholder="name@sr.edu.sa"></td><td></td></tr>';
-  $('#dirTbl').innerHTML = '<tr><th>الجهة</th><th>مشمولة افتراضياً</th><th>المرحلة (مختلط) <span class="hint">· بند فرعي: مرحلته</span></th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th><th>عبارات سريعة للملاحظات</th></tr>' + D.map((d, i) =>
+  $('#dirTbl').innerHTML = '<tr><th>الجهة</th><th>مشمولة افتراضياً</th><th>مرحلة البند الفرعي</th><th>اسم الموقّع</th><th>المنصب</th><th>البريد الجامعي</th><th>عبارات سريعة للملاحظات</th></tr>' + D.map((d, i) =>
     '<tr data-i="' + i + '" data-key="' + esc(d.key) + '"><td class="lbl">' + esc(d.labelAr) + '<small class="en">' + esc(d.labelEn) + ' · ' + (d.phase === 'DEPT' ? 'جهة' : 'اعتماد نهائي') + '</small>' + (d.perRequest && d.key !== 'EMPLOYEE' ? '<small style="color:var(--b)">افتراضي — يمكن تعديله في كل طلب</small>' : '') + '</td>' +
     '<td>' + (d.phase === 'DEPT' ? '<input type="checkbox" data-f="included" ' + (d.included ? 'checked' : '') + ' style="width:auto">' : '—') + '</td>' +
-    '<td>' + (d.phase === 'DEPT' ? '<input class="seq en" type="number" min="1" max="9" data-f="seq" value="' + esc(d.seq) + '">' : '<span class="en">' + d.seq + '</span>') + '</td>' +
+    '<td></td>' +
     (d.key === 'EMPLOYEE' ? '<td colspan="3"><span class="hint">يُؤخذ من بيانات الموظف في كل طلب</span></td>' :
       '<td><input data-f="name" value="' + esc(d.name || '') + '"></td><td><input data-f="title" value="' + esc(d.title || '') + '"></td><td><input data-f="email" class="en" value="' + esc(d.email || '') + '" placeholder="name@sr.edu.sa"></td>') +
     '<td><input data-f="quick" value="' + esc((d.quick || []).join(' | ')) + '"></td></tr>' +

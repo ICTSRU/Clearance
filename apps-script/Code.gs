@@ -4,10 +4,10 @@
  * Back end: Google Apps Script + Google Sheet + Google Drive (one folder per request)
  *
  * Flow:  1) إدارة رأس المال البشري تُنشئ الطلب وتستكمل البيانات الأساسية
- *        2) توقيع الجهات (متوازٍ / متتالٍ / مختلط حسب رقم المرحلة)
+ *        2) توقيع الجهات (متوازٍ / متتالٍ)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -311,7 +311,7 @@ const SETTINGS_SEED = [
  [
   "DEFAULT_MODE",
   "PARALLEL",
-  "مسار توقيع الجهات الافتراضي: PARALLEL متوازي · SEQUENTIAL متتالي · MIXED مختلط حسب رقم المرحلة"
+  "مسار توقيع الجهات الافتراضي: PARALLEL متوازي · SEQUENTIAL متتالي"
  ],
  [
   "REMIND_AFTER_DAYS",
@@ -886,7 +886,8 @@ function createRequest(p) {
   if (p.reason === 'أخرى' && !p.reasonDetails) throw new Error('وضّح سبب ترك العمل');
   if (e.email && !/@/.test(e.email)) throw new Error('بريد الموظف غير صحيح');
   if (e.personalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e.personalEmail).trim())) throw new Error('البريد الشخصي للموظف غير صحيح');
-  const mode = ['PARALLEL', 'SEQUENTIAL', 'MIXED'].indexOf(p.mode) > -1 ? p.mode : 'PARALLEL';
+  // new requests: PARALLEL or SEQUENTIAL only («مختلط» removed in v3.6; older MIXED requests still advance by their stage numbers)
+  const mode = p.mode === 'SEQUENTIAL' ? 'SEQUENTIAL' : 'PARALLEL';
   const dir = directory_();
   const given = {}; (p.steps || []).forEach(function (s) { given[s.key] = s; });
   const rows = [];

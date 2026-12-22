@@ -2,13 +2,15 @@
 /* ================= Help (المساعدة): header menu + help page =================
    كيفية التوقيع · مخطط سير العمل · دورة إخلاء الطرف الكاملة · تتبّع طلب · أسئلة شائعة */
 const HELP_SECS = [
+  ['video', 'clapperboard', 'فيديو شرح المنصة', 'دقيقة ونصف: من إنشاء الطلب إلى النموذج النهائي PDF'],
   ['howto', 'circle-play', 'كيفية التوقيع', 'فيديو وخطوات: الرسم، الصورة، توقيعي المحفوظ، أو التعليق'],
   ['workflow', 'columns-3', 'مخطط سير العمل', 'من يفعل ماذا: رأس المال البشري، الجهات، الموظف، المعتمدون، النظام'],
   ['cycle', 'workflow', 'دورة إخلاء الطرف الكاملة', 'كل المراحل ونقاط القرار'],
   ['track', 'map-pin', 'تتبّع طلب', 'أين وصل طلب الإخلاء برقمه'],
   ['faq', 'circle-help', 'أسئلة شائعة', 'التعليق، البديل، الرقم السري، النسخة النهائية']
 ];
-let HELP_SEC = 'howto';
+let HELP_SEC = 'video';
+const videoUrl = () => (typeof BOOT !== 'undefined' && BOOT.config && BOOT.config.guideVideo) || 'https://ictsru.github.io/Clearance/assets/video/clearance-guide.mp4';
 const howtoUrl = () => (B && B.url ? B.url : '') + '?page=howto';
 
 function helpMenuHtml() {
@@ -33,13 +35,14 @@ function openHelpMenu() {
   icons(); const f = m.querySelector('.hi'); if (f) f.focus();
 }
 function closeHelp() { const m = $('#helpMenu'); if (m) m.hidden = true; const b = $('#btnHelp'); if (b) b.setAttribute('aria-expanded', 'false'); }
-function openHelp(sec) { HELP_SEC = HELP_SECS.some(x => x[0] === sec) ? sec : 'howto'; show('help'); }
+function openHelp(sec) { HELP_SEC = HELP_SECS.some(x => x[0] === sec) ? sec : 'video'; show('help'); }
 
 /* ---------- page ---------- */
 async function renderHelp() {
   const sec = HELP_SEC;
   $('#helpView').innerHTML = '<div class="card"><h3><i data-lucide="life-buoy"></i>المساعدة</h3>' +
     '<nav class="helpnav" aria-label="أقسام المساعدة">' + HELP_SECS.map(x => '<a href="javascript:void 0" data-hs="' + x[0] + '" class="' + (x[0] === sec ? 'on' : '') + '"><i data-lucide="' + x[1] + '"></i> ' + x[2] + '</a>').join('') + '</nav></div>' +
+    '<div class="card hsec" id="h-video">' + helpVideo() + '</div>' +
     '<div class="card hsec" id="h-howto">' + helpHowto() + '</div>' +
     '<div class="card hsec" id="h-workflow">' + helpLanes() + '</div>' +
     '<div class="card hsec" id="h-cycle"><h3><i data-lucide="workflow"></i>دورة إخلاء الطرف الكاملة</h3><p class="hint">المستطيلات البنفسجية إجراء بشري، والخضراء إجراء آلي من المنصة، والمعيّن نقطة قرار، والبرتقالي مسار التعليق والتسوية.</p><div class="cyc">' + helpCycleSvg() + '</div></div>' +
@@ -48,11 +51,18 @@ async function renderHelp() {
   $$('#helpView [data-hs]').forEach(a => a.onclick = () => { HELP_SEC = a.dataset.hs; $$('#helpView [data-hs]').forEach(x => x.classList.toggle('on', x === a)); const el = $('#h-' + a.dataset.hs); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $$('#helpView .howto').forEach(a => a.href = howtoUrl());
   icons();
-  const el = $('#h-' + sec); if (el && sec !== 'howto') setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  const el = $('#h-' + sec); if (el && sec !== 'video') setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
   if (!LIST.reqs.length) { await loadList(); $('#h-track').innerHTML = helpTrackHtml(); icons(); }
   bindTrack();
 }
 
+function helpVideo() {
+  const v = videoUrl();
+  return '<h3><i data-lucide="clapperboard"></i>فيديو شرح المنصة <span class="hint">— 1:34 · عربي / English</span></h3>' +
+    '<div class="vwrap"><video id="guideVid" controls preload="metadata" playsinline poster="' + esc(v.replace(/\.mp4$/, '.jpg')) + '" src="' + esc(v) + '"></video></div>' +
+    '<div class="row" style="margin-top:8px"><span class="hint">يشرح: الدخول ولوحة المتابعة · إنشاء الطلب · البنود الفرعية · التوقيع والختم · التعليق والبديل · النموذج النهائي · المساعدة والتتبّع والتحديث</span><span class="spacer"></span>' +
+    '<a class="btn ghost sm" href="' + esc(v) + '" target="_blank" rel="noopener"><i data-lucide="external-link"></i>فتح في نافذة جديدة</a></div>';
+}
 function helpHowto() {
   return '<h3><i data-lucide="circle-play"></i>كيفية التوقيع</h3>' +
     '<ol class="hsteps">' +

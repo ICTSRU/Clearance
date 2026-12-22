@@ -59,6 +59,7 @@
   <div class="row"><a class="userchip homebtn" id="homeTop" target="_top">🏠 الصفحة الرئيسية</a></div>
 </div>
 <main>
+  <div class="card player" style="margin-bottom:14px"><h3 style="margin-top:0">🎬 فيديو شرح المنصة كاملة <small class="hint">— 1:34</small></h3><div class="vwrap"><video id="guideVid" controls preload="metadata" playsinline></video></div></div>
   <div class="card player" id="player">
     <div class="screen" aria-live="polite">
       <div class="bar"><i></i><i></i><i></i><span style="margin-inline-start:8px">منصة إخلاء الطرف</span></div>
@@ -131,6 +132,7 @@ $('#hdr').innerHTML = brandHeader(BOOT.config);
 $('#ftr').innerHTML = brandFooter(BOOT.config, BOOT.version);
 $('#verBadge').textContent = 'v' + BOOT.version;
 $('#homeTop').href = BOOT.config.appUrl;
+if (BOOT.config.guideVideo) { const gv = $('#guideVid'); gv.poster = BOOT.config.guideVideo.replace(/\.mp4$/, '.jpg'); gv.src = BOOT.config.guideVideo; }
 $('#mysigLink').href = BOOT.config.appUrl + '?page=mysig';
 $('#helpLink').href = BOOT.config.appUrl + '?help=workflow';
 (function () {

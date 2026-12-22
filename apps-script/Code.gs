@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.6';
+const APP_VERSION = '3.7';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -21,6 +21,7 @@ const CONFIG = {
   SENDER_NAME: 'ITOC — IT Operations Center',
   SUPPORT_EMAIL: 'itoc@sr.edu.sa',
   FORMS_HUB: 'https://ictsru.github.io/ITOC/#forms',
+  GUIDE_VIDEO: 'https://ictsru.github.io/Clearance/assets/video/clearance-guide.mp4', // platform walkthrough (help menu · guide page)
   TZ: 'Asia/Riyadh',
   LOGOS: {
     sru: 'https://ictsru.github.io/Clearance/assets/logos/logo-sru.png',
@@ -433,7 +434,7 @@ function publicConfig_() {
   return {
     appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
     formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: (function (l) { return { sru: l.sru, ictd: l.ictd, itoc: l.itoc }; })(logoSet_()),
-    appUrl: getAppUrl(), switchUrl: switchUrl_()
+    appUrl: getAppUrl(), switchUrl: switchUrl_(), guideVideo: CONFIG.GUIDE_VIDEO
   };
 }
 

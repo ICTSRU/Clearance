@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.8';
+const APP_VERSION = '3.9';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -392,6 +392,8 @@ function autoMigrate_() {
 function doGet(e) {
   autoMigrate_();
   const p = (e && e.parameter) || {};
+  /* UI language / theme forced by the link (?lang=en|ar · ?theme=dark|light) — otherwise the browser keeps the user's last choice */
+  UI_PREFS_ = { lang: /^(en|ar)$/.test(p.lang || '') ? p.lang : '', theme: /^(dark|light)$/.test(p.theme || '') ? p.theme : '' };
   const email = currentEmail_();
   if (!email || !isDomain_(email)) return page_('Denied', { reason: 'domain', email: email || '' }, 'غير مصرح');
   logAccess_(email, p.sign ? 'sign-link' : (p.req ? 'open-request' : 'app'));
@@ -403,8 +405,10 @@ function doGet(e) {
   return page_('Index', { email: email, role: role, name: nameOf_(email), openReq: String(p.req || ''), help: String(p.help || '').replace(/[^a-z]/g, '') }, CONFIG.APP_TITLE);
 }
 
+let UI_PREFS_ = { lang: '', theme: '' };
 function page_(file, data, title) {
   const t = HtmlService.createTemplateFromFile(file);
+  t.prefs = JSON.stringify(UI_PREFS_);
   const boot = Object.assign({ version: APP_VERSION, config: publicConfig_() }, data);
   t.boot = JSON.stringify(boot).replace(/</g, '\\u003c');
   return t.evaluate()

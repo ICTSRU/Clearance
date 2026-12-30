@@ -4,6 +4,8 @@
 <base target="_top">
 <meta charset="utf-8">
 <?!= include('Styles'); ?>
+<script>window.I18N_PREFS = <?!= prefs ?>;</script>
+<?!= include('I18n'); ?>
 <?!= fontCss_(); ?>
 <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -655,7 +657,7 @@ function renderSettings() {
       const missS = want.s.filter(x => got.s.indexOf(x) < 0).map(x => x.split('|')[1]);
       SUBS = null; renderSettings(); if (has('create')) resetNew();
       if (missD.length || missS.length) { setDirty(true); toast('تحذير: لم تتطابق بعض القيم بعد الحفظ — ' + missD.concat(missS).join('، ') + '. أعد الحفظ.', 'err'); }
-      else { $('#dirState').dataset.saved = 'تم الحفظ والتحقق من ملف البيانات · ' + new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }); setDirty(false);
+      else { $('#dirState').dataset.saved = 'تم الحفظ والتحقق من ملف البيانات · ' + new Date().toLocaleTimeString(window.I18N ? I18N.locale() : 'ar-SA', { hour: '2-digit', minute: '2-digit' }); setDirty(false);
         toast(changes ? 'تم حفظ ' + changes + ' تعديل، وتم التحقق من أن ملف البيانات يطابق ما في الشاشة ✓' : 'لا توجد تعديلات جديدة — الدليل مطابق لملف البيانات ✓', 'ok'); }
     } catch (e) {
       const m = String(e.message || e); const i = m.indexOf('VALIDATION[');

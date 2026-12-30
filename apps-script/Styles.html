@@ -32,7 +32,7 @@ background-size:520px 200px;animation:sruDrift 40s linear infinite}
 .userchip{background:rgba(255,255,255,.14);border-radius:20px;padding:5px 12px;font-size:12px}
 
 nav.tabs{background:#fff;border-bottom:1px solid var(--bd);display:flex;gap:2px;padding:0 16px;overflow-x:auto;position:sticky;top:0;z-index:20}
-nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 13.5px 'Khalid Art',Cairo,Tahoma;color:var(--mut);cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 13.5px 'Khalid Art',Cairo,Tahoma,Arial,sans-serif;color:var(--mut);cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center}
 nav.tabs button.on{color:var(--p);border-bottom-color:var(--p)}
 nav.tabs button svg{width:16px;height:16px}
 
@@ -44,10 +44,10 @@ main{max-width:1240px;margin:18px auto;padding:0 16px;min-height:60vh}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .f label{display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:var(--ink)}
 .f label .rq{color:var(--err)}
-input,select,textarea{width:100%;border:1px solid #d6cce6;border-radius:var(--r);padding:8px 10px;font:14px 'Khalid Art',Cairo,Tahoma;background:#fff;color:var(--ink)}
+input,select,textarea{width:100%;border:1px solid #d6cce6;border-radius:var(--r);padding:8px 10px;font:14px 'Khalid Art',Cairo,Tahoma,Arial,sans-serif;background:#fff;color:var(--ink)}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(80,30,140,.25);border-color:var(--p)}
 textarea{min-height:64px;resize:vertical}
-.btn{border:1px solid var(--p);background:var(--p);color:#fff;border-radius:var(--r);padding:8px 16px;font:700 13.5px 'Khalid Art',Cairo,Tahoma;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn{border:1px solid var(--p);background:var(--p);color:#fff;border-radius:var(--r);padding:8px 16px;font:700 13.5px 'Khalid Art',Cairo,Tahoma,Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{background:var(--pd)}
 .btn.ghost{background:#fff;color:var(--p)}.btn.ghost:hover{background:var(--pl)}
 .btn.blue{background:var(--b);border-color:var(--b)}
@@ -187,7 +187,7 @@ footer .sup a{color:#bfe6ff}
 .dec-o{display:flex;gap:10px;align-items:center;border:1px solid var(--bd);border-radius:6px;padding:10px 12px;cursor:pointer;font-weight:600;font-size:13.5px}
 .dec-o input{width:auto}.dec-o.ok:has(input:checked){border-color:var(--ok);background:var(--okl)}.dec-o.hl:has(input:checked){border-color:var(--err);background:var(--errl)}
 .qr{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.qchip{border:1px solid #c9bde0;background:#fff;color:var(--pd);border-radius:20px;padding:3px 10px;font:600 12px 'Khalid Art',Cairo,Tahoma;cursor:pointer}
+.qchip{border:1px solid #c9bde0;background:#fff;color:var(--pd);border-radius:20px;padding:3px 10px;font:600 12px 'Khalid Art',Cairo,Tahoma,Arial,sans-serif;cursor:pointer}
 .qchip:hover{background:var(--pl)}
 
 /* ===== Route builder ===== */
@@ -251,4 +251,70 @@ input.bad{border-color:#c62828!important;background:#fff3f3!important;box-shadow
 /* new-request form: one-line labels so the inputs of each row line up */
 #fNew .grid{align-items:start}#fNew .f label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fNew .f .fh{display:block;font-size:11px;color:var(--mut);margin-top:3px}
+
+/* ===== v3.9 · English (LTR) — html[dir=ltr] is set by the i18n engine; the HR03P document (iframe/PDF) stays Arabic ===== */
+html[dir=ltr] body{direction:ltr}
+html[lang=en] .ar-only,html[lang=en] .f label .en.hint{display:none}
+html[dir=ltr] .lucide-arrow-right,html[dir=ltr] .lucide-arrow-left{transform:scaleX(-1)}
+html[dir=ltr] table.t th{text-align:left}
+html[dir=ltr] .bars .vv{text-align:right}
+html[dir=ltr] #toast{left:auto;right:20px}
+html[dir=ltr] .pp-box.cur{border-right:0;border-left:4px solid var(--p)}html[dir=ltr] .pp-box.nxt{border-right:0;border-left:4px solid var(--b)}
+html[dir=ltr] .pp-box ul,html[dir=ltr] .pp-box ol{padding-right:0;padding-left:20px}
+html[dir=ltr] .grp-i{border-right:1px solid var(--bd);border-left:4px solid #ccc}
+html[dir=ltr] .gi-SIGNED{border-left-color:var(--ok)}html[dir=ltr] .gi-PENDING{border-left-color:var(--warn)}html[dir=ltr] .gi-HOLD{border-left-color:var(--err)}html[dir=ltr] .gi-WAITING{border-left-color:#c9bde0}
+html[dir=ltr] .gi-ic{margin-left:0;margin-right:5px}
+html[dir=ltr] .lanes th,html[dir=ltr] .lanes td{border-left:0;border-right:1px dashed var(--bd)}
+html[dir=ltr] .grp-a,html[dir=ltr] .flip-ltr{display:inline-block;transform:scaleX(-1)}
+html[dir=ltr] input,html[dir=ltr] textarea{unicode-bidi:plaintext}
+html[dir=ltr] input[type=email],html[dir=ltr] .en{text-align:left}
+/* language / theme toggles in the hero */
+.hbtn.tg{padding:6px 11px;animation:none;box-shadow:none}.hbtn.tg .icon{width:16px;height:16px}
+.hbtn.tg span[lang]{font-size:12.5px}
+
+/* ===== v3.9 · Dark mode (html[data-theme=dark]) — the official form (iframe/PDF) stays white paper ===== */
+html[data-theme=dark]{color-scheme:dark;--bg:#120e19;--sf:#1c1626;--sf2:#241c31;--ink:#ece6f6;--mut:#a99cbf;--bd:rgba(190,165,240,.16);
+ --p:#b48cf0;--pd:#d9c6fb;--pl:#2c2140;--b:#6fc0ee;--bl:#13283a;--ok:#55c98d;--okl:#123222;--warn:#f0b452;--warnl:#33260f;--err:#f2786d;--errl:#3a1716}
+html[data-theme=dark] body{background:var(--bg)}
+html[data-theme=dark] .brandbar{background:#f4f1f9;border-bottom-color:#2a2040}
+html[data-theme=dark] .brandbar .ph{color:#5b4a73}
+html[data-theme=dark] nav.tabs,html[data-theme=dark] .card,html[data-theme=dark] .kpi,html[data-theme=dark] .pipe,html[data-theme=dark] .modal .box,
+html[data-theme=dark] .hmenu,html[data-theme=dark] .faq details,html[data-theme=dark] .trk,html[data-theme=dark] .grp-i,
+html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea,html[data-theme=dark] .qchip,html[data-theme=dark] .rt .ord button{background:var(--sf);color:var(--ink)}
+html[data-theme=dark] input,html[data-theme=dark] select,html[data-theme=dark] textarea{border-color:rgba(190,165,240,.3)}
+html[data-theme=dark] input:disabled,html[data-theme=dark] select:disabled,html[data-theme=dark] input[readonly]{background:var(--sf2);color:var(--mut)}
+html[data-theme=dark] .gi-PENDING{background:var(--warnl)}
+html[data-theme=dark] .gi-HOLD{background:var(--errl)}
+html[data-theme=dark] .sigbox,html[data-theme=dark] .ackbox,html[data-theme=dark] .grp-c,html[data-theme=dark] .pinbox,html[data-theme=dark] .lockcard{background:var(--sf2)}
+html[data-theme=dark] .grp-c,html[data-theme=dark] .pinbox,html[data-theme=dark] .lockcard,html[data-theme=dark] .qchip{border-color:rgba(190,165,240,.3)}
+html[data-theme=dark] .sig-canvas{background:#fff;border-color:#7d68a3}           /* signatures are drawn in ink on white */
+html[data-theme=dark] .sig-saved img{background:#fff}
+html[data-theme=dark] .docframe{background:#fff;border-color:var(--bd)}
+html[data-theme=dark] .btn{background:#6b3dba;border-color:#6b3dba;color:#fff}html[data-theme=dark] .btn:hover{background:#7d4fcc}
+html[data-theme=dark] .btn.ghost{background:transparent;color:var(--p);border-color:rgba(180,140,240,.6)}html[data-theme=dark] .btn.ghost:hover{background:var(--pl)}
+html[data-theme=dark] .btn.blue{background:#1d6fa3;border-color:#1d6fa3}
+html[data-theme=dark] .btn.red{background:transparent;color:var(--err);border-color:rgba(242,120,109,.6)}
+html[data-theme=dark] .card h3 .n{background:#6b3dba}html[data-theme=dark] .card.ret h3 .n{background:#1d6fa3}
+html[data-theme=dark] table.t tr.click:hover td{background:var(--sf2)}
+html[data-theme=dark] .st-CANCELLED,html[data-theme=dark] .ss-NA{background:#2e2838;color:#c9bfd8}
+html[data-theme=dark] .ss-WAITING,html[data-theme=dark] .pp-dot{background:#2e2540;color:#cfc3e4}
+html[data-theme=dark] .pp-dot,html[data-theme=dark] .pp-ln{border-color:#3a3050}html[data-theme=dark] .pp-ln{background:#3a3050}
+html[data-theme=dark] .pp-done .pp-dot{background:#1f7a4a;border-color:#1f7a4a;color:#fff}
+html[data-theme=dark] .pp-active .pp-dot{background:#6b3dba;border-color:#6b3dba;color:#fff}
+html[data-theme=dark] .pp-hold .pp-dot{background:#b3261e;border-color:#b3261e;color:#fff}
+html[data-theme=dark] .pp-cancel .pp-dot{background:#4a4258;border-color:#4a4258}
+html[data-theme=dark] .bars .fl,html[data-theme=dark] .pp-bar div,html[data-theme=dark] .prog div{background:linear-gradient(90deg,#4f7fe0,#8a5fe0)}
+html[data-theme=dark] .modal{background:rgba(0,0,0,.65)}
+html[data-theme=dark] #toast div{background:#3e2170}html[data-theme=dark] #toast div.err{background:#9b2a22}html[data-theme=dark] #toast div.ok{background:#1f7a4a}
+html[data-theme=dark] #busy{background:rgba(10,7,16,.7)}
+html[data-theme=dark] .hmenu .hm-h{background:#3e2170}
+html[data-theme=dark] .helpnav a.on{background:#6b3dba;border-color:#6b3dba}
+html[data-theme=dark] .lanes td{border-top-color:#2a2238}
+html[data-theme=dark] .k-s{color:#9be3bd}html[data-theme=dark] .k-r{color:#f4cd8a}
+html[data-theme=dark] .cyc .b-d{fill:var(--sf)}html[data-theme=dark] .cyc .ar{stroke:#a99cbf}
+html[data-theme=dark] input.bad{background:#3a1716!important}
+html[data-theme=dark] .hbtn:hover,html[data-theme=dark] .hbtn[aria-expanded=true]{background:#f4f1f9;color:#3a1464}
+html[data-theme=dark] a{color:var(--b)}html[data-theme=dark] .homebtn{color:#fff!important}
+html[data-theme=dark] footer .sup a{color:#bfe6ff}
+@media print{html[data-theme=dark] body,html[data-theme=dark] .card{background:#fff;color:#241436}}
 </style>

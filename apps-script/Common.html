@@ -187,6 +187,15 @@ function betaBadge() {
   document.querySelectorAll('.hero .t1').forEach(t => { if (on && !t.querySelector('.beta')) t.insertAdjacentHTML('beforeend', ' <span class="beta" title="المنصة في مرحلة التجربة — نرحّب بملاحظاتكم على itoc@sr.edu.sa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.2V3M7.2 15h9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>نسخة تجريبية</span>'); });
 }
 setTimeout(betaBadge, 0);
+/* English / Arabic and light / dark toggles in the hero of every page (v3.9) — handled by the I18N engine (I18n.html) */
+function mountPrefs() {
+  if (typeof I18N === 'undefined') return;
+  const host = document.querySelector('.hero .hero-r') || document.querySelector('.hero > .row') || document.querySelector('#rfHost');
+  if (!host || host.querySelector('[data-i18n-toggle]')) return;
+  host.insertAdjacentHTML('beforeend', '<button type="button" class="hbtn tg no-print" data-i18n-toggle onclick="I18N.toggleLang()"></button><button type="button" class="hbtn tg no-print" data-theme-toggle onclick="I18N.toggleTheme()"></button>');
+  I18N.sync();
+}
+mountPrefs();
 
 /* ================= Refresh control (every page): highlighted «تحديث» + optional auto-refresh every minute =================
    mountRefresh(host, refreshFn, guardFn): guardFn() returns a reason string when refreshing now would discard work
@@ -228,7 +237,7 @@ function rfPaint() {
   c.textContent = !RF.on ? '' : (document.hidden ? '⏸' : (RF.held ? 'مؤجّل · ' : '') + RF.left + 'ث');
   c.title = RF.held ? 'التحديث التلقائي مؤجّل: ' + RF.held + ' — سيُعاد المحاولة تلقائياً' : '';
 }
-function rfStamp() { const l = $('#rfLast'); if (l) l.textContent = 'آخر تحديث ' + new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+function rfStamp() { const l = $('#rfLast'); if (l) l.textContent = 'آخر تحديث ' + new Date().toLocaleTimeString(window.I18N ? I18N.locale() : 'ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
 async function doRefresh(auto) {
   if (RF.running || !RF.fn) return;
   const why = RF.guard();
@@ -323,7 +332,7 @@ function brandHeader(cfg, sub) {
 }
 function brandFooter(cfg, version) {
   return '<footer class="sru-tech-bg-dark">' +
-    '<div>' + esc(cfg.appTitle) + ' · <span class="en">' + esc(cfg.appTitleEn) + '</span> <span class="badge en">v' + esc(version) + '</span><br>الإدارة التنفيذية للاتصالات وتقنية المعلومات — جامعة سليمان الراجحي</div>' +
+    '<div><span class="ar-only">' + esc(cfg.appTitle) + ' · </span><span class="en">' + esc(cfg.appTitleEn) + '</span> <span class="badge en">v' + esc(version) + '</span><br>الإدارة التنفيذية للاتصالات وتقنية المعلومات — جامعة سليمان الراجحي</div>' +
     '<div class="row"><div class="sup">For Support<br><a href="mailto:' + cfg.support + '">' + cfg.support + '</a></div>' +
     '<a class="itoc" href="' + cfg.formsHub + '" target="_blank" title="ITOC Forms Hub"><img src="' + cfg.logos.itoc + '" alt="ITOC" onerror="this.outerHTML=\'<b>ITOC</b>\'"></a></div></footer>';
 }

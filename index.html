@@ -27,13 +27,25 @@ footer{background:linear-gradient(110deg,#3a1464,#2e2a80);color:#e7e0f4;display:
 footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display:block}.badge{background:rgba(255,255,255,.18);border-radius:20px;padding:2px 10px;font-weight:700}
 .sup{border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:6px 12px}.sup a{color:#bfe6ff}
 .beta{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;margin-inline-start:8px;background:linear-gradient(135deg,#ffe26a,#ffc531);color:#3a1464;border-radius:999px;padding:3px 13px 3px 11px;font-size:14px;font-weight:800;line-height:1.5;box-shadow:0 0 0 2px rgba(255,214,74,.35);white-space:nowrap}.beta svg{width:16px;height:16px}
+html[dir=ltr] body{direction:ltr}
+.tg{position:absolute;top:12px;inset-inline-end:14px;display:flex;gap:6px}.tg button{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid rgba(80,30,140,.25);color:var(--p);border-radius:20px;padding:5px 11px;font:700 12.5px Cairo,Arial,sans-serif;cursor:pointer}.tg .icon{width:16px;height:16px}
+.card{position:relative}
+html[data-theme=dark]{color-scheme:dark;--bg:#120e19;--ink:#ece6f6;--mut:#a99cbf;--p:#b48cf0}
+html[data-theme=dark] .brandbar{background:#f4f1f9}
+html[data-theme=dark] .card{background:#1c1626;border-color:rgba(190,165,240,.16);box-shadow:none}
+html[data-theme=dark] .btn{background:#6b3dba}html[data-theme=dark] .btn:hover{background:#7d4fcc}
+html[data-theme=dark] .btn.ghost{background:transparent;color:var(--p);border-color:rgba(180,140,240,.6)}html[data-theme=dark] .btn.ghost:hover{background:#2c2140}
+html[data-theme=dark] .spin{border-color:#2c2140;border-top-color:var(--p)}html[data-theme=dark] .dom{color:#6fc0ee}
+html[data-theme=dark] .tg button{background:#241c31;color:#e8ddfb;border-color:rgba(255,255,255,.25)}
 </style>
+<script src="assets/i18n.js?v=3.9"></script>
 </head>
 <body>
 <div class="brandbar"><img src="assets/logos/logo-sru.png" alt="جامعة سليمان الراجحي"><img src="assets/logos/logo-ictd.png" alt="ICTD"></div>
 <div class="rule"></div>
 <main>
   <div class="card">
+    <div class="tg"><button type="button" data-i18n-toggle onclick="I18N.toggleLang();setLinks()"></button><button type="button" data-theme-toggle onclick="I18N.toggleTheme();setLinks()"></button></div>
     <div class="spin" aria-hidden="true"></div>
     <h1>منصة إخلاء الطرف <span class="beta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.2V3M7.2 15h9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>نسخة تجريبية</span></h1>
     <p id="msg">جارٍ الدخول تلقائياً بحسابك الجامعي المفتوح في المتصفح…</p>
@@ -43,7 +55,7 @@ footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display
   </div>
 </main>
 <footer>
-  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v3.8</span></div>
+  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v3.9</span></div>
   <div style="display:flex;gap:12px;align-items:center"><div class="sup">For Support<br><a href="mailto:itoc@sr.edu.sa">itoc@sr.edu.sa</a></div>
   <a href="https://ictsru.github.io/ITOC/#forms"><img src="assets/logos/logo-itoc.png" alt="ITOC"></a></div>
 </footer>
@@ -52,13 +64,21 @@ footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display
 const WEB_APP_URL = 'https://script.google.com/a/macros/sr.edu.sa/s/AKfycbxPc4uNfyRH4PsY0U488etQO8f0V2_yG7IwihQYgp-2N-Lum6qj2bSZ7uAXxYgFFFQ/exec';
 /* الدخول التلقائي: تُمرَّر معاملات الرابط كما هي (?sign= · ?req= · ?page=) إلى المنصة.
    ?switch=1 يعرض اختيار الحساب بدلاً من الدخول التلقائي. */
-(function () {
-  const q = new URLSearchParams(location.search);
-  const wantSwitch = q.has('switch'); q.delete('switch');
-  const target = WEB_APP_URL + (q.toString() ? '?' + q.toString() : '');
-  const chooser = 'https://accounts.google.com/AccountChooser?hd=sr.edu.sa&continue=' + encodeURIComponent(target);
+/* اللغة والوضع الليلي المختاران هنا يُمرَّران إلى المنصة (?lang= · ?theme=) */
+let target = '', chooser = '';
+function setLinks() {
+  const q = new URLSearchParams(location.search); q.delete('switch');
+  /* only a choice made on this page is passed on — otherwise the platform keeps the user's last in-app choice */
+  let L = '', T = ''; try { L = localStorage.getItem('clearance_lang') || ''; T = localStorage.getItem('clearance_theme') || ''; } catch (e) { }
+  if (L && !q.has('lang')) q.set('lang', L); if (T && !q.has('theme')) q.set('theme', T);
+  target = WEB_APP_URL + (q.toString() ? '?' + q.toString() : '');
+  chooser = 'https://accounts.google.com/AccountChooser?hd=sr.edu.sa&continue=' + encodeURIComponent(target);
   document.getElementById('go').href = target;
   document.getElementById('sw').href = chooser;
+}
+(function () {
+  const wantSwitch = new URLSearchParams(location.search).has('switch');
+  setLinks();
   if (wantSwitch) { document.getElementById('msg').textContent = 'اختر حسابك الجامعي للمتابعة.'; location.replace(chooser); return; }
   setTimeout(function () { location.replace(target); }, 350);
 })();

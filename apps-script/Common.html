@@ -181,6 +181,12 @@ function stepLabel(s) { return s.Phase === 'SUB' ? (s.ParentLabel || '') + ' ›
 function chip(st) { return '<span class="chip st-' + esc(st) + '">' + esc(STATUS_AR[st] || st) + '</span>'; }
 function schip(st) { return '<span class="chip ss-' + esc(st) + '">' + esc(STEP_AR[st] || st) + '</span>'; }
 function icons() { try { lucide.createIcons(); } catch (e) { } }
+/* «نسخة تجريبية» badge next to the title of every page — switched by the BETA_BADGE setting (yes / no) */
+function betaBadge() {
+  const on = typeof BOOT !== 'undefined' && BOOT.config && BOOT.config.beta;
+  document.querySelectorAll('.hero .t1').forEach(t => { if (on && !t.querySelector('.beta')) t.insertAdjacentHTML('beforeend', ' <span class="beta" title="المنصة في مرحلة التجربة — نرحّب بملاحظاتكم على itoc@sr.edu.sa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.2V3M7.2 15h9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>نسخة تجريبية</span>'); });
+}
+setTimeout(betaBadge, 0);
 
 /* ================= Refresh control (every page): highlighted «تحديث» + optional auto-refresh every minute =================
    mountRefresh(host, refreshFn, guardFn): guardFn() returns a reason string when refreshing now would discard work

@@ -26,6 +26,7 @@ main{flex:1;display:flex;align-items:center;justify-content:center;padding:30px 
 footer{background:linear-gradient(110deg,#3a1464,#2e2a80);color:#e7e0f4;display:flex;justify-content:space-between;align-items:center;padding:14px 22px;font-size:12px;gap:10px;flex-wrap:wrap}
 footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display:block}.badge{background:rgba(255,255,255,.18);border-radius:20px;padding:2px 10px;font-weight:700}
 .sup{border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:6px 12px}.sup a{color:#bfe6ff}
+.beta{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;margin-inline-start:8px;background:linear-gradient(135deg,#ffe26a,#ffc531);color:#3a1464;border-radius:999px;padding:3px 13px 3px 11px;font-size:14px;font-weight:800;line-height:1.5;box-shadow:0 0 0 2px rgba(255,214,74,.35);white-space:nowrap}.beta svg{width:16px;height:16px}
 </style>
 </head>
 <body>
@@ -34,7 +35,7 @@ footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display
 <main>
   <div class="card">
     <div class="spin" aria-hidden="true"></div>
-    <h1>منصة إخلاء الطرف</h1>
+    <h1>منصة إخلاء الطرف <span class="beta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.2L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9.2V3M7.2 15h9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>نسخة تجريبية</span></h1>
     <p id="msg">جارٍ الدخول تلقائياً بحسابك الجامعي المفتوح في المتصفح…</p>
     <a class="btn" id="go" href="#">الدخول الآن</a>
     <a class="btn ghost" id="sw" href="#">الدخول بحساب جامعي آخر</a>
@@ -42,7 +43,7 @@ footer img{height:44px;background:#fff;border-radius:6px;padding:4px 8px;display
   </div>
 </main>
 <footer>
-  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v3.7</span></div>
+  <div>منصة إخلاء الطرف · Employee Clearance Platform <span class="badge">v3.8</span></div>
   <div style="display:flex;gap:12px;align-items:center"><div class="sup">For Support<br><a href="mailto:itoc@sr.edu.sa">itoc@sr.edu.sa</a></div>
   <a href="https://ictsru.github.io/ITOC/#forms"><img src="assets/logos/logo-itoc.png" alt="ITOC"></a></div>
 </footer>

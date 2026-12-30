@@ -7,7 +7,7 @@
  *        2) توقيع الجهات (متوازٍ / متتالٍ)
  *        3) توقيع الموظف  →  4) المدير المالي  →  5) مدير الموارد البشرية  →  6) مكتمل + PDF
  */
-const APP_VERSION = '3.7';
+const APP_VERSION = '3.8';
 
 const CONFIG = {
   APP_TITLE: 'منصة إخلاء الطرف',
@@ -330,6 +330,11 @@ const SETTINGS_SEED = [
   "إشعار منشئ الطلب عند تعليق جهة للإخلاء بسبب مستحقات/ملاحظات"
  ],
  [
+  "BETA_BADGE",
+  "yes",
+  "yes = يظهر شعار «نسخة تجريبية» في كل صفحات المنصة · no = إخفاؤه عند انتهاء الفترة التجريبية"
+ ],
+ [
   "SIG_DISPLAY",
   "image",
   "image = صورة التوقيع في النموذج · stamp = ختم «موقّع إلكترونياً»"
@@ -434,7 +439,8 @@ function publicConfig_() {
   return {
     appTitle: CONFIG.APP_TITLE, appTitleEn: CONFIG.APP_TITLE_EN, domain: CONFIG.DOMAIN,
     formsHub: CONFIG.FORMS_HUB, support: CONFIG.SUPPORT_EMAIL, logos: (function (l) { return { sru: l.sru, ictd: l.ictd, itoc: l.itoc }; })(logoSet_()),
-    appUrl: getAppUrl(), switchUrl: switchUrl_(), guideVideo: CONFIG.GUIDE_VIDEO
+    appUrl: getAppUrl(), switchUrl: switchUrl_(), guideVideo: CONFIG.GUIDE_VIDEO,
+    beta: String(setting_('BETA_BADGE') || 'yes').trim().toLowerCase() !== 'no' // «نسخة تجريبية» badge on every page
   };
 }
 
